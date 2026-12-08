@@ -8,7 +8,6 @@ import 'core/push_notification_service.dart';
 import 'core/live_sync.dart';
 import 'providers/auth_provider.dart';
 import 'providers/call_signal_provider.dart';
-import 'providers/connection_provider.dart';
 import 'providers/market_provider.dart';
 import 'providers/messaging_provider.dart';
 import 'providers/notification_provider.dart';
@@ -17,7 +16,6 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/auth/verify_email_screen.dart';
-import 'screens/connection_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/incoming_call_screen.dart';
 import 'screens/live_voice_call_screen.dart';
@@ -56,9 +54,6 @@ class FreightApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => ConnectionProvider()..bootstrap(),
-        ),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => MarketProvider()),
         ChangeNotifierProvider(create: (_) => MessagingProvider()),
@@ -114,17 +109,8 @@ class _RootState extends State<_Root> {
 
   @override
   Widget build(BuildContext context) {
-    final connection = context.watch<ConnectionProvider>();
     final auth = context.watch<AuthProvider>();
     final callSignals = context.watch<CallSignalProvider>();
-
-    if (connection.status == ConnectionStatus.unknown) {
-      return const SplashScreen();
-    }
-
-    if (connection.status == ConnectionStatus.disconnected) {
-      return const ConnectionScreen();
-    }
 
     if (auth.status == AuthStatus.unknown) {
       if (!_authBootstrapStarted) {

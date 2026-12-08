@@ -11,7 +11,7 @@ class ApiClient {
   ApiClient._() {
     _dio = Dio(
       BaseOptions(
-        baseUrl: AppConfig.effectiveDefaultApiBase,
+        baseUrl: AppConfig.apiBase,
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 20),
         contentType: 'application/json',
@@ -100,48 +100,6 @@ class ApiClient {
   static const _storage = FlutterSecureStorage();
   static const _accessKey = 'access_token';
   static const _refreshKey = 'refresh_token';
-  static const _apiBaseKey = 'api_base_url';
-
-  Future<void> loadBaseUrl() async {
-    final saved = await _storage.read(key: _apiBaseKey);
-    setBaseUrl(saved ?? AppConfig.effectiveDefaultApiBase);
-  }
-
-  Future<bool> hasSavedBaseUrl() async =>
-      (await _storage.read(key: _apiBaseKey)) != null;
-
-  Future<void> saveBaseUrl(String value) async {
-    final normalized = normalizeBaseUrl(value);
-    await _storage.write(key: _apiBaseKey, value: normalized);
-    setBaseUrl(normalized);
-  }
-
-  void setBaseUrl(String value) {
-    _dio.options.baseUrl = normalizeBaseUrl(value);
-  }
-
-  Future<void> checkBaseUrl(String value) async {
-    final probe = Dio(
-      BaseOptions(
-        baseUrl: normalizeBaseUrl(value),
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 8),
-        contentType: 'application/json',
-      ),
-    );
-    await probe.get('/');
-  }
-
-  String normalizeBaseUrl(String value) {
-    var url = value.trim();
-    while (url.endsWith('/')) {
-      url = url.substring(0, url.length - 1);
-    }
-    if (!url.endsWith('/api')) {
-      url = '$url/api';
-    }
-    return url;
-  }
 
   String extractErrorMessage(DioException e, String fallback) {
     final d = e.response?.data;
