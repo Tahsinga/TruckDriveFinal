@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// True for a notification/push flagged important by the server (messages
-/// from the TruckRequest admin team). FCM data values arrive as strings.
+/// from the innTruck admin team). FCM data values arrive as strings.
 bool isImportantFlag(Object? v) =>
     v == true || (v is String && (v.toLowerCase() == 'true' || v == '1'));
 
@@ -68,7 +68,7 @@ class NotificationService {
             'important_messages',
             'Important messages',
             channelDescription:
-                'Messages from the TruckRequest team that need your attention.',
+                'Messages from the innTruck team that need your attention.',
             importance: Importance.max,
             priority: Priority.max,
             category: AndroidNotificationCategory.message,

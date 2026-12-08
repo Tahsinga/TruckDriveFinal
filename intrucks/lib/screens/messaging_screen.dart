@@ -64,7 +64,7 @@ class _Msg {
   /// Deleted for everyone: shows a placeholder instead of the text.
   final bool deleted;
 
-  /// From the TruckRequest admin team: shown with an IMPORTANT banner.
+  /// From the innTruck admin team: shown with an IMPORTANT banner.
   final bool important;
 
   const _Msg({
@@ -236,7 +236,7 @@ class BasicState extends State<Basic> {
             roomId: room.roomId,
             name: room.name,
             // The other people in the chat (not me) name the conversation;
-            // the admin team's chat is the pinned "TruckRequest Support".
+            // the admin team's chat is the pinned "innTruck Support".
             support: room.isAdminChat,
             people: room.isAdminChat
                 ? const []
@@ -796,7 +796,7 @@ class BasicState extends State<Basic> {
     setState(() {
       _rooms = [..._rooms]
         ..sort((a, b) {
-          // TruckRequest Support is pinned to the top.
+          // innTruck Support is pinned to the top.
           if (a.support != b.support) return a.support ? -1 : 1;
           // Then chats with new messages.
           final ua = a.unreadCount > 0, ub = b.unreadCount > 0;
@@ -1539,7 +1539,7 @@ class _RoomItem {
   final DateTime? updatedAt;
   final int unreadCount;
 
-  /// The pinned "TruckRequest Support" chat (admin messages, announcements).
+  /// The pinned "innTruck Support" chat (admin messages, announcements).
   final bool support;
 
   const _RoomItem({
@@ -1556,7 +1556,7 @@ class _RoomItem {
 
   /// Shown as the chat's name: the other person, else the room name.
   String get title => support
-      ? 'TruckRequest Support'
+      ? 'innTruck Support'
       : (people.isNotEmpty ? people.join(', ') : (name.isNotEmpty ? name : 'Chat'));
 
   _RoomItem copyWith({
@@ -1589,7 +1589,7 @@ class _Bubble extends StatelessWidget {
   final double topGap;
   final bool deleted;
 
-  /// From the TruckRequest admin team: amber outline + IMPORTANT label.
+  /// From the innTruck admin team: amber outline + IMPORTANT label.
   final bool important;
 
   const _Bubble({
@@ -1708,7 +1708,7 @@ class _Bubble extends StatelessWidget {
 /// Amber used for messages from the admin team.
 const _important = Color(0xFFFFB020);
 
-/// "IMPORTANT · TruckRequest" line at the top of an admin message. Takes the
+/// "IMPORTANT · innTruck" line at the top of an admin message. Takes the
 /// full bubble width so the text always starts on the next line.
 class _ImportantLabel extends StatelessWidget {
   const _ImportantLabel();
@@ -1726,7 +1726,7 @@ class _ImportantLabel extends StatelessWidget {
             SizedBox(width: 4),
             Flexible(
               child: Text(
-                'IMPORTANT · TruckRequest',
+                'IMPORTANT · innTruck',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: _important,
@@ -1914,7 +1914,7 @@ class _TickIcon extends StatelessWidget {
 }
 
 
-/// Avatar for the pinned TruckRequest Support chat.
+/// Avatar for the pinned innTruck Support chat.
 class _SupportAvatar extends StatelessWidget {
   final double size;
   const _SupportAvatar({required this.size});

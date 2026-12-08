@@ -44,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Count new chat messages for the Messages badge.
       _refreshUnread();
-      // Announcements from TruckRequest pop up over the app: live ones as
+      // Announcements from innTruck pop up over the app: live ones as
       // they arrive, and any unread one sent while the app was closed.
       _notifs = context.read<NotificationProvider>()
         ..addListener(_maybeShowAnnouncement);
@@ -906,7 +906,7 @@ class _AnnouncementDialog extends StatelessWidget {
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'IMPORTANT · TruckRequest',
+                    'IMPORTANT · innTruck',
                     style: TextStyle(
                       color: amber,
                       fontSize: 12,

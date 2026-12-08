@@ -27,7 +27,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> _showFromRemoteMessage(RemoteMessage message) async {
   final data = message.data;
   await NotificationService.showNotification(
-    title: (data['title'] as String?) ?? 'TruckRequest',
+    title: (data['title'] as String?) ?? 'innTruck',
     body: (data['body'] as String?) ?? '',
     payload: jsonEncode(data),
     important: isImportantFlag(data['important']),

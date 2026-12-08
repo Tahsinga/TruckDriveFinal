@@ -9,7 +9,7 @@ class ChatRoomSummary {
   final String name;
   final List<String> memberNames;
 
-  /// "ADMIN" for a chat the TruckRequest team opened with this user.
+  /// "ADMIN" for a chat the innTruck team opened with this user.
   final String type;
 
   bool get isAdminChat => type == 'ADMIN';
@@ -58,7 +58,7 @@ class StoredChatMessage {
   /// Deleted for everyone: shown as "This message was deleted".
   final bool deleted;
 
-  /// Sent by the TruckRequest admin team: shown with an IMPORTANT banner.
+  /// Sent by the innTruck admin team: shown with an IMPORTANT banner.
   final bool important;
 
   const StoredChatMessage({

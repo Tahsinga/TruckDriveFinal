@@ -480,7 +480,7 @@ class SettingsScreen extends StatelessWidget {
     await context.read<AuthProvider>().logout();
     if (!context.mounted) return;
     // SettingsScreen is pushed on top of HomeScreen -- logout() flips the
-    // root (_Root in main.dart) over to LoginScreen underneath, but that's
+    // root (_Root in main.dart) over to WelcomeScreen underneath, but that's
     // invisible until this pushed route (and anything else on the stack)
     // is popped back to it.
     Navigator.of(context).popUntil((route) => route.isFirst);

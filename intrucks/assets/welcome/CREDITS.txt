@@ -1,0 +1,9 @@
+Photos from Unsplash (free for commercial use, https://unsplash.com/license).
+
+load.jpg      https://images.unsplash.com/photo-1601584115197-04ecc0da31d7
+truck.jpg     https://images.unsplash.com/photo-1616432043562-3671ea2e5242
+track.jpg     https://images.unsplash.com/photo-1600320254374-ce2d293c324e
+login.jpg     https://images.unsplash.com/photo-1591768793355-74d04bb6608f
+register.jpg  https://images.unsplash.com/photo-1519003722824-194d4455a60c
+
+Fonts in assets/fonts: Archivo and Figtree (SIL Open Font License, Google Fonts).

@@ -5,8 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
+import 'auth_ui.dart';
 import 'verify_email_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -147,40 +147,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (d != null) setState(() => _licenseExpiry = d);
   }
 
-  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(color: Colors.white70),
-      floatingLabelStyle: const TextStyle(color: Colors.white),
-      prefixIcon: Icon(icon, size: 20, color: Colors.white70),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.08),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.white, width: 1.4),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.orangeAccent),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.orangeAccent, width: 1.4),
-      ),
-      errorStyle: const TextStyle(color: Colors.orangeAccent),
-    );
-  }
-
   Widget _field(
     TextEditingController c,
     String label,
@@ -197,9 +163,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       obscureText: obscure,
       textCapitalization: caps,
       textInputAction: TextInputAction.next,
-      cursorColor: Colors.white,
-      style: const TextStyle(color: Colors.white, fontSize: 15),
-      decoration: _decoration(label, icon, suffix: suffix),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+        suffixIcon: suffix,
+      ),
       validator: validator,
     );
   }
@@ -210,276 +178,160 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppTheme.welcomeGradient),
-        child: Stack(
-          children: [
-            // Soft decorative glows
-            Positioned(
-              top: -80,
-              right: -60,
-              child: _glow(220, Colors.white.withValues(alpha: 0.08)),
-            ),
-            Positioned(
-              bottom: -100,
-              left: -80,
-              child: _glow(260, AppTheme.amber.withValues(alpha: 0.10)),
-            ),
-            SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.12,
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Create your account',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Join TruckRequest and get freight moving.',
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: Colors.white.withValues(alpha: 0.75),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      _RoleToggle(
-                        role: _role,
-                        onChanged: (r) => setState(() => _role = r),
-                      ),
-                      const SizedBox(height: 10),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
-                        child: Row(
-                          key: ValueKey(_role),
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 15,
-                              color: Colors.white.withValues(alpha: 0.7),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                _isDriver
-                                    ? 'Find loads near you and earn on every trip.'
-                                    : 'Post loads, compare offers and track deliveries.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      const _SectionLabel('Personal details'),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _field(
-                              _firstName,
-                              'First name',
-                              Icons.badge_outlined,
-                              caps: TextCapitalization.words,
-                              validator: _required,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _field(
-                              _lastName,
-                              'Last name',
-                              Icons.badge_outlined,
-                              caps: TextCapitalization.words,
-                              validator: _required,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _field(
-                        _phone,
-                        'Phone',
-                        Icons.phone_outlined,
-                        keyboard: TextInputType.phone,
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOut,
-                        child: _isDriver
-                            ? const SizedBox(width: double.infinity)
-                            : Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: _field(
-                                  _company,
-                                  'Company (optional)',
-                                  Icons.business_outlined,
-                                  caps: TextCapitalization.words,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(height: 24),
-                      const _SectionLabel('Account'),
-                      _field(
-                        _user,
-                        'Username',
-                        Icons.alternate_email_rounded,
-                        validator: _required,
-                      ),
-                      const SizedBox(height: 12),
-                      _field(
-                        _email,
-                        'Email',
-                        Icons.email_outlined,
-                        keyboard: TextInputType.emailAddress,
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Required';
-                          if (!RegExp(
-                            r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                          ).hasMatch(v.trim())) {
-                            return 'Enter a valid email';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _field(
-                        _pass,
-                        'Password',
-                        Icons.lock_outline_rounded,
-                        obscure: _obscure,
-                        suffix: IconButton(
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                          icon: Icon(
-                            _obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: Colors.white70,
-                            size: 20,
-                          ),
-                        ),
-                        validator: (v) => (v == null || v.length < 6)
-                            ? 'Min 6 characters'
-                            : null,
-                      ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOut,
-                        alignment: Alignment.topCenter,
-                        child: _isDriver
-                            ? _driverSection()
-                            : const SizedBox(width: double.infinity),
-                      ),
-                      const SizedBox(height: 32),
-                      SizedBox(
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: auth.loading ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.teal,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: AppTheme.teal.withValues(
-                              alpha: 0.55,
-                            ),
-                            elevation: 6,
-                            shadowColor: Colors.black.withValues(alpha: 0.25),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: auth.loading
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(
-                                    color: AppTheme.amber,
-                                    strokeWidth: 2.4,
-                                  ),
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      _isDriver
-                                          ? 'Sign up as Driver'
-                                          : 'Sign up as Shipper',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    const Icon(
-                                      Icons.arrow_forward_rounded,
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Already have an account?',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontSize: 14,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text(
-                              'Log in',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                decoration: TextDecoration.underline,
-                                decorationColor: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+    return Form(
+      key: _form,
+      child: AuthPage(
+        photo: 'register',
+        photoHeight: 240,
+        title: 'Create your account.',
+        subtitle: 'Join ${Brand.name} and get freight moving.',
+        children: [
+          _RoleToggle(role: _role, onChanged: (r) => setState(() => _role = r)),
+          const SizedBox(height: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: Row(
+              key: ValueKey(_role),
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 15,
+                  color: Colors.white.withValues(alpha: 0.7),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _isDriver
+                        ? 'Find loads near you and earn on every trip.'
+                        : 'Post loads, compare offers and track deliveries.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
                   ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          const _SectionLabel('Personal details'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _field(
+                  _firstName,
+                  'First name',
+                  Icons.badge_outlined,
+                  caps: TextCapitalization.words,
+                  validator: _required,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _field(
+                  _lastName,
+                  'Last name',
+                  Icons.badge_outlined,
+                  caps: TextCapitalization.words,
+                  validator: _required,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _field(
+            _phone,
+            'Phone',
+            Icons.phone_outlined,
+            keyboard: TextInputType.phone,
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+            child: _isDriver
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _field(
+                      _company,
+                      'Company (optional)',
+                      Icons.business_outlined,
+                      caps: TextCapitalization.words,
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 24),
+          const _SectionLabel('Account'),
+          _field(
+            _user,
+            'Username',
+            Icons.alternate_email_rounded,
+            validator: _required,
+          ),
+          const SizedBox(height: 12),
+          _field(
+            _email,
+            'Email',
+            Icons.email_outlined,
+            keyboard: TextInputType.emailAddress,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Required';
+              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) {
+                return 'Enter a valid email';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          _field(
+            _pass,
+            'Password',
+            Icons.lock_outline_rounded,
+            obscure: _obscure,
+            suffix: IconButton(
+              onPressed: () => setState(() => _obscure = !_obscure),
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: Colors.white70,
+                size: 20,
               ),
             ),
-          ],
-        ),
+            validator: (v) =>
+                (v == null || v.length < 6) ? 'Min 6 characters' : null,
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: _isDriver
+                ? _driverSection()
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: 28),
+          BrandButton(
+            label: _isDriver ? 'Sign up as driver' : 'Sign up as shipper',
+            loading: auth.loading,
+            onPressed: _submit,
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'Already have an account?',
+                style: TextStyle(color: Brand.soft, fontSize: 15),
+              ),
+              TextButton(
+                onPressed: () => goToLogin(context),
+                child: const Text('Log in'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -569,14 +421,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ],
     );
   }
-
-  Widget _glow(double size, Color color) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-    );
-  }
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -600,7 +444,7 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Sliding pill toggle: a white thumb glides between Shipper and Driver.
+/// Sliding pill toggle: a lime thumb glides between Shipper and Driver.
 class _RoleToggle extends StatelessWidget {
   final String role;
   final ValueChanged<String> onChanged;
@@ -613,7 +457,8 @@ class _RoleToggle extends StatelessWidget {
       height: 56,
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.15),
+        color: Brand.field,
+        border: Border.all(color: Brand.line),
         borderRadius: BorderRadius.circular(30),
       ),
       child: Stack(
@@ -627,7 +472,7 @@ class _RoleToggle extends StatelessWidget {
               heightFactor: 1,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Brand.lime,
                   borderRadius: BorderRadius.circular(26),
                   boxShadow: [
                     BoxShadow(
@@ -662,7 +507,7 @@ class _RoleToggle extends StatelessWidget {
   }
 
   Widget _option(String value, String label, IconData icon, bool selected) {
-    final color = selected ? AppTheme.teal : Colors.white;
+    final color = selected ? Brand.ink : Colors.white;
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -671,17 +516,21 @@ class _RoleToggle extends StatelessWidget {
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),
             style: TextStyle(
+              fontFamily: 'Figtree',
               color: color,
               fontSize: 15,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 20, color: color),
-                const SizedBox(width: 8),
-                Text(label),
-              ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20, color: color),
+                  const SizedBox(width: 8),
+                  Text(label),
+                ],
+              ),
             ),
           ),
         ),
@@ -745,7 +594,7 @@ class _DocTile extends StatelessWidget {
                       children: [
                         const Icon(
                           Icons.check_circle,
-                          color: AppTheme.amber,
+                          color: Brand.lime,
                           size: 18,
                         ),
                         const SizedBox(width: 6),

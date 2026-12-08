@@ -16,6 +16,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/auth/verify_email_screen.dart';
+import 'screens/auth/welcome_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/incoming_call_screen.dart';
 import 'screens/live_voice_call_screen.dart';
@@ -66,12 +67,13 @@ class FreightApp extends StatelessWidget {
           return MaterialApp(
             navigatorKey: navigatorKey,
             debugShowCheckedModeBanner: false,
-            title: 'TruckRequest',
+            title: 'innTruck',
             // The app is dark-mode only.
             theme: AppTheme.dark(themeProvider.primaryColor),
             darkTheme: AppTheme.dark(themeProvider.primaryColor),
             themeMode: ThemeMode.dark,
             routes: {
+              '/login': (_) => const LoginScreen(),
               '/register': (_) => const RegisterScreen(),
               '/verify-email': (_) => const VerifyEmailScreen(),
               '/forgot-password': (_) => const ForgotPasswordScreen(),
@@ -176,7 +178,7 @@ class _RootState extends State<_Root> {
     return switch (auth.status) {
       AuthStatus.unknown => const SplashScreen(),
       AuthStatus.authenticated => const HomeScreen(),
-      AuthStatus.unauthenticated => const LoginScreen(),
+      AuthStatus.unauthenticated => const WelcomeScreen(),
     };
   }
 

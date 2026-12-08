@@ -27,7 +27,7 @@
     </queries>
 
     <application
-        android:label="TruckRequest"
+        android:label="innTruck"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
