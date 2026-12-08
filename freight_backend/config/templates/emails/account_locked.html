@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Account locked{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#b71c1c;">Your account has been locked</h2>
+<p>Hi {{ user_name }},</p>
+<p>Your TruckRequest account has been temporarily locked due to {{ reason }}.</p>
+<p>Please contact support to regain access.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

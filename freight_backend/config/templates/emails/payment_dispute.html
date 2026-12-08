@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Payment dispute raised{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#e65100;">A dispute has been raised</h2>
+<p>Hi {{ recipient_name }},</p>
+<p>A dispute has been raised regarding load <strong>#{{ load_id }}</strong>. Our team will review and reach out to you shortly.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

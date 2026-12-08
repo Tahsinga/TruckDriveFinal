@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Load accepted{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#1b5e20;">Good news, {{ shipper_name }}!</h2>
+<p>Your load <strong>#{{ load_id }}</strong> has been accepted by driver <strong>{{ driver_name }}</strong>.</p>
+<p>You can track progress from your dashboard.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

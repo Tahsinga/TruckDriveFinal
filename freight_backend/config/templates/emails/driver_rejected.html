@@ -1,0 +1,12 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Verification update{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#b71c1c;">Update on your verification</h2>
+<p>Hi {{ driver_name }},</p>
+<p>We weren't able to approve your driver account at this time.</p>
+{% if reason %}
+<p><strong>Reason:</strong> {{ reason }}</p>
+{% endif %}
+<p>You're welcome to resubmit your documents once the issue above is resolved.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

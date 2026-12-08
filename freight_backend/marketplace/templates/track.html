@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% if trip.status == "picked_up" or trip.status == "in_transit" %}
+  <meta http-equiv="refresh" content="20">
+  {% endif %}
+  <title>{% if trip %}Tracking {{ tracking_code }}{% else %}Track a shipment{% endif %}</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f6f8f7;
+      --card: #ffffff;
+      --text: #18201d;
+      --muted: #5f6b66;
+      --primary: #0f6e56;
+      --primary-light: #1d9e75;
+      --accent: #ef9f27;
+      --border: #e2e8e5;
+      --danger-bg: #fdecea;
+      --danger-text: #b71c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 20px; color: var(--primary); font-weight: 800; font-size: 1.1rem;
+    }
+    .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.3rem; }
+    p.muted { margin: 0; color: var(--muted); line-height: 1.4; }
+    .status-pill {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      font-weight: 700; font-size: 0.8rem; text-transform: capitalize;
+      background: rgba(15, 110, 86, 0.12); color: var(--primary);
+    }
+    .route { margin-top: 16px; }
+    .route-line { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+    .route-line .marker { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; }
+    .route-line .marker.pickup { background: #3d6fb4; }
+    .route-line .marker.dropoff { background: #c0562e; }
+    .route-line .marker.done { background: #2ecc71; }
+    .route-line .label { font-size: 0.92rem; }
+    .route-line .label.done { text-decoration: line-through; color: var(--muted); }
+    #map { height: 220px; border-radius: 12px; margin-top: 14px; border: 1px solid var(--border); }
+    .meta { display: flex; gap: 18px; margin-top: 14px; flex-wrap: wrap; }
+    .meta div { font-size: 0.85rem; color: var(--muted); }
+    .meta b { display: block; color: var(--text); font-size: 0.95rem; }
+    form.search { display: flex; gap: 8px; margin-top: 4px; }
+    input[name="code"] {
+      flex: 1; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 13px; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px;
+    }
+    button {
+      border: 0; border-radius: 10px; background: var(--primary); color: #fff;
+      font-weight: 700; padding: 12px 18px; cursor: pointer; font-size: 0.95rem;
+    }
+    .alert { border-radius: 10px; padding: 11px 12px; margin-bottom: 14px; font-size: 0.93rem; background: var(--danger-bg); color: var(--danger-text); }
+    .footer { margin-top: 18px; color: var(--muted); font-size: 0.8rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span> TruckRequest</div>
+
+    {% if tracking_code and not trip %}
+      <div class="alert">No shipment found for code "{{ tracking_code }}". Double-check it and try again.</div>
+    {% endif %}
+
+    {% if trip %}
+      <div class="card">
+        <span class="status-pill">{{ trip.get_status_display }}</span>
+        <h1 style="margin-top:10px">{{ data.load_title }}</h1>
+        <p class="muted">{{ data.cargo_type }} · Code {{ tracking_code }}</p>
+
+        <div class="route">
+          {% if data.stops %}
+            {% for stop in data.stops %}
+              <div class="route-line">
+                <span class="marker {% if stop.status == 'completed' %}done{% else %}{{ stop.stop_type }}{% endif %}"></span>
+                <span class="label {% if stop.status == 'completed' %}done{% endif %}">{{ stop.label }}</span>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="route-line">
+              <span class="marker pickup"></span>
+              <span class="label">{{ data.origin }}</span>
+            </div>
+            <div class="route-line">
+              <span class="marker dropoff"></span>
+              <span class="label">{{ data.destination }}</span>
+            </div>
+          {% endif %}
+        </div>
+
+        {% if data.current_lat and data.current_lng %}
+          <div id="map"></div>
+        {% endif %}
+
+        <div class="meta">
+          {% if data.driver_first_name %}<div><b>{{ data.driver_first_name }}</b>Driver</div>{% endif %}
+          {% if data.vehicle %}<div><b>{{ data.vehicle.plate_number }}</b>{{ data.vehicle.truck_type }}</div>{% endif %}
+          {% if trip.delivered_at %}<div><b>Delivered</b>{{ trip.delivered_at }}</div>{% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <p class="muted" style="margin-bottom:10px">{% if trip %}Track another shipment{% else %}Enter your tracking code{% endif %}</p>
+      <form class="search" method="get" action="{% url 'public-track-page-empty' %}">
+        <input name="code" placeholder="e.g. AB12CD34" maxlength="12" required>
+        <button type="submit">Track</button>
+      </form>
+    </div>
+
+    <div class="footer">Shared by the shipper &middot; no account needed</div>
+  </div>
+
+  {% if data.current_lat and data.current_lng %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([{{ data.current_lat }}, {{ data.current_lng }}], 12);
+    // CARTO basemaps now require an API key (tiles render "API KEY REQUIRED").
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      // Django's default Referrer-Policy (same-origin) strips the Referer;
+      // OSM blocks tile requests without one.
+      referrerPolicy: 'strict-origin-when-cross-origin',
+    }).addTo(map);
+    L.marker([{{ data.current_lat }}, {{ data.current_lng }}]).addTo(map);
+  </script>
+  {% endif %}
+</body>
+</html>

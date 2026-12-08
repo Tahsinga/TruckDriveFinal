@@ -1,0 +1,12 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Payment issue{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#b71c1c;">There was a problem with a payment</h2>
+<p>Hi {{ recipient_name }},</p>
+<p>A payment of <strong>{{ currency }} {{ amount }}</strong> for load <strong>#{{ load_id }}</strong> could not be processed.</p>
+{% if reason %}
+<p><strong>Reason:</strong> {{ reason }}</p>
+{% endif %}
+<p>Please check your payment details and try again, or contact support if this continues.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

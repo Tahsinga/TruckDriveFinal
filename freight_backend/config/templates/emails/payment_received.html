@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Payment received{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#1b5e20;">Payment received</h2>
+<p>Hi {{ shipper_name }},</p>
+<p>We've received your payment of <strong>{{ currency }} {{ amount }}</strong> for load <strong>#{{ load_id }}</strong>. Funds are held in escrow until delivery is confirmed.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

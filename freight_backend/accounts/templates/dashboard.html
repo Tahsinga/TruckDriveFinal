@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TruckRequest — Dispatch Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --ink:#0c2624; --ink-2:#13403b; --ink-3:#1b524b;
+    --teal:#12b3a6; --teal-deep:#0b5e58; --teal-soft:#e3f4f1;
+    --amber:#f0a338; --amber-soft:#fdf0db; --amber-deep:#9a6213;
+    --paper:#f5f7f5; --surface:#ffffff; --surface-2:#fbfcfb;
+    --line:#e4e9e6; --line-2:#eef2f0;
+    --text:#13211f; --muted:#5d6c68; --faint:#8b9893;
+    --green:#1f9d6b; --green-soft:#e3f5ec;
+    --violet:#7a5af0; --violet-soft:#ece8fd;
+    --red:#d4584f; --red-soft:#fbe9e7;
+    --blue:#2f7fd1; --blue-soft:#e6f1fb;
+    --shadow:0 1px 2px rgba(12,38,36,.06),0 6px 20px -8px rgba(12,38,36,.14);
+    --shadow-lg:0 24px 60px -20px rgba(12,38,36,.35);
+    --r:14px; --r-sm:10px;
+    --rail-w:248px;
+    --d-font:"Space Grotesk",system-ui,sans-serif;
+    --b-font:"Inter",system-ui,sans-serif;
+    --m-font:"Space Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:var(--b-font); color:var(--text); background:var(--paper);
+    -webkit-font-smoothing:antialiased; font-size:14.5px; line-height:1.5;
+  }
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:14px}
+  a{color:inherit}
+  .mono{font-family:var(--m-font)}
+  ::selection{background:var(--teal-soft)}
+
+  /* ---------- Auth screen ---------- */
+  #auth{min-height:100%;display:grid;place-items:center;padding:24px;
+    background:
+      radial-gradient(1200px 500px at 80% -10%, rgba(18,179,166,.18), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(240,163,56,.14), transparent 55%),
+      var(--ink);}
+  .auth-card{width:100%;max-width:920px;background:var(--surface);border-radius:24px;
+    overflow:hidden;display:grid;grid-template-columns:1.05fr 1fr;box-shadow:var(--shadow-lg)}
+  .auth-aside{background:linear-gradient(160deg,var(--ink) 0%,var(--ink-2) 100%);
+    color:#dff2ef;padding:40px 38px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
+  .auth-aside .brand{display:flex;align-items:center;gap:11px;font-family:var(--d-font);
+    font-weight:700;font-size:19px;letter-spacing:-.01em}
+  .auth-aside h1{font-family:var(--d-font);font-weight:600;font-size:30px;line-height:1.12;
+    margin:8px 0 0;letter-spacing:-.02em}
+  .auth-aside p{color:#9fc4bf;font-size:14px;max-width:34ch;margin:0}
+  .auth-aside .flow{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+  .auth-aside .flow span{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;
+    color:#bfe0db;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);
+    padding:5px 9px;border-radius:999px}
+  .route-deco{position:absolute;left:38px;right:38px;bottom:128px;height:2px;opacity:.5}
+  .auth-main{padding:38px 40px;display:flex;flex-direction:column}
+  .auth-tabs{display:flex;gap:4px;background:var(--line-2);padding:4px;border-radius:12px;margin-bottom:22px}
+  .auth-tabs button{flex:1;border:0;background:transparent;padding:9px;border-radius:9px;
+    font-weight:600;color:var(--muted);font-size:13.5px}
+  .auth-tabs button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;letter-spacing:.01em}
+  .field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);
+    border-radius:var(--r-sm);background:var(--surface-2);color:var(--text);transition:.15s}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--teal);
+    background:#fff;box-shadow:0 0 0 3px var(--teal-soft)}
+  .role-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .role-pick label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);
+    border-radius:var(--r-sm);padding:11px;cursor:pointer;background:var(--surface-2);transition:.15s}
+  .role-pick label.on{border-color:var(--teal);background:var(--teal-soft)}
+  .role-pick input{display:none}
+  .role-pick .rp-t{font-weight:600;font-size:13.5px}
+  .role-pick .rp-s{font-size:11.5px;color:var(--muted);line-height:1.35}
+  .role-pick .ic{font-size:17px;line-height:1}
+  .btn{border:0;border-radius:var(--r-sm);padding:11px 16px;font-weight:600;font-size:14px;
+    background:var(--teal);color:#04302c;transition:.15s;display:inline-flex;align-items:center;
+    justify-content:center;gap:7px}
+  .btn:hover{background:#0fa093}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn.block{width:100%;margin-top:6px;padding:12px}
+  .btn.ghost{background:var(--line-2);color:var(--text)}
+  .btn.ghost:hover{background:#e4e9e6}
+  .btn.amber{background:var(--amber);color:#3d2705}
+  .btn.amber:hover{background:#e6962b}
+  .btn.danger{background:var(--red-soft);color:#9d362d}
+  .btn.danger:hover{background:#f6dcd9}
+  .btn.sm{padding:7px 11px;font-size:12.5px;border-radius:9px}
+  .btn.tiny{padding:5px 9px;font-size:12px;border-radius:8px}
+  .auth-foot{margin-top:14px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+  .api-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+    background:var(--surface-2);border:1px solid var(--line);padding:6px 10px;border-radius:999px}
+  .api-chip button{border:0;background:none;color:var(--teal-deep);font-weight:600;font-size:12px;padding:0}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+  .dot.ok{background:var(--green)} .dot.bad{background:var(--red)} .dot.wait{background:var(--amber)}
+  .err{color:var(--red);font-size:12.5px;min-height:16px;margin-top:4px}
+
+  /* ---------- App shell ---------- */
+  #app{display:none;min-height:100%;grid-template-columns:var(--rail-w) 1fr}
+  #app.show{display:grid}
+  .rail{background:linear-gradient(180deg,var(--ink) 0%,var(--ink-2) 120%);color:#cfe6e2;
+    display:flex;flex-direction:column;padding:20px 14px;position:sticky;top:0;height:100vh;gap:6px}
+  .rail .brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;
+    font-family:var(--d-font);font-weight:700;font-size:17px;letter-spacing:-.01em;color:#fff}
+  .rail .role-badge{margin:0 4px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+    border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px}
+  .rail .role-badge .av{width:34px;height:34px;border-radius:9px;background:var(--teal);color:#04302c;
+    display:grid;place-items:center;font-weight:700;font-family:var(--d-font);flex:none}
+  .rail .role-badge .nm{font-weight:600;font-size:13.5px;color:#fff;line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+  .rail .role-badge .rl{font-size:11px;color:#8fb8b2;text-transform:capitalize}
+  #nav{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+  .navlbl{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#7fa7a1;
+    padding:14px 12px 5px}
+  .navlbl:first-child{padding-top:2px}
+  .nav button{width:100%;display:flex;align-items:center;gap:11px;border:0;background:transparent;
+    color:#bcd8d3;padding:8.5px 12px;border-radius:10px;font-weight:500;font-size:14px;text-align:left;transition:.13s;
+    font-family:inherit;margin-bottom:1px}
+  .nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nav button.on{background:var(--teal);color:#04302c;font-weight:600}
+  .nav button .ic{width:18px;height:18px;display:grid;place-items:center;flex:none;opacity:.85}
+  .nav button:hover .ic,.nav button.on .ic{opacity:1}
+  .nav button .ic svg{display:block}
+  .nav button .cnt{margin-left:auto;font-size:11px;font-weight:700;background:rgba(255,255,255,.12);
+    color:#fff;border-radius:999px;padding:1px 7px;min-width:20px;text-align:center}
+  .nav button.on .cnt{background:rgba(0,0,0,.16);color:#04302c}
+  .rail .spacer{flex:1}
+  .rail .railfoot{border-top:1px solid rgba(255,255,255,.08);padding-top:10px;margin-top:6px}
+  .rail .railfoot .api{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#8fb8b2;
+    padding:6px 10px;cursor:pointer;border-radius:8px}
+  .rail .railfoot .api:hover{background:rgba(255,255,255,.05)}
+  .rail .railfoot .api .url{font-family:var(--m-font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* ---------- Main ---------- */
+  .main{min-width:0;display:flex;flex-direction:column}
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(245,247,245,.86);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);padding:16px 28px;display:flex;align-items:center;gap:16px}
+  .topbar .menu{display:none}
+  .topbar h2{font-family:var(--d-font);font-weight:600;font-size:21px;letter-spacing:-.02em;margin:0}
+  .topbar .sub{color:var(--muted);font-size:13px;margin-top:1px}
+  .topbar .actions{margin-left:auto;display:flex;gap:10px;align-items:center}
+  .topbar .actions .btn{white-space:nowrap}
+  .content{padding:24px 28px 60px;max-width:1240px;width:100%}
+
+  /* KPI tiles */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:24px}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;
+    box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .kpi .k-ic{position:absolute;right:-6px;top:-6px;font-size:46px;opacity:.06;transform:rotate(-8deg)}
+  .kpi .k-l{font-size:12px;color:var(--muted);font-weight:500}
+  .kpi .k-v{font-family:var(--d-font);font-weight:600;font-size:29px;letter-spacing:-.02em;margin-top:3px}
+  .kpi .k-v small{font-size:15px;color:var(--faint);font-weight:500;margin-right:2px}
+  .kpi .k-d{font-size:11.5px;color:var(--faint);margin-top:2px}
+  .kpi.accent{border-color:var(--amber)}
+  .kpi.accent .k-v{color:var(--amber-deep)}
+
+  .sec-head{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+  .sec-head h3{font-family:var(--d-font);font-weight:600;font-size:16px;margin:0;letter-spacing:-.01em}
+  .sec-head .ln{flex:1;height:1px;background:var(--line)}
+  .sec-head .r{display:flex;gap:8px}
+
+  /* cards grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+    box-shadow:var(--shadow);padding:0;overflow:hidden;display:flex;flex-direction:column}
+  .card .c-top{padding:15px 16px 12px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .card .c-title{font-family:var(--d-font);font-weight:600;font-size:15.5px;letter-spacing:-.01em;line-height:1.25}
+  .card .c-meta{font-size:12px;color:var(--muted);margin-top:3px}
+  .card .c-body{padding:0 16px 14px;display:flex;flex-direction:column;gap:11px}
+  .card .c-foot{margin-top:auto;border-top:1px solid var(--line-2);padding:11px 16px;
+    display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--surface-2)}
+  .kv{display:flex;flex-wrap:wrap;gap:5px 18px}
+  .kv div{font-size:12.5px;color:var(--muted)}
+  .kv b{color:var(--text);font-weight:600}
+
+  /* route line signature */
+  .route{display:flex;align-items:center;gap:0;margin:2px 0}
+  .route .end{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .route .end.r{align-items:flex-end;text-align:right}
+  .route .city{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+  .route .tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+  .route .line{flex:1;position:relative;height:26px;margin:0 8px;min-width:48px}
+  .route .line .base{position:absolute;top:50%;left:0;right:0;height:2px;transform:translateY(-50%);
+    background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px)}
+  .route .line .fill{position:absolute;top:50%;left:0;height:2px;transform:translateY(-50%);
+    background:var(--teal);border-radius:2px}
+  .route .line .o,.route .line .d{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;
+    transform:translate(-50%,-50%);background:#fff;border:2px solid var(--teal-deep)}
+  .route .line .o{left:0} .route .line .d{left:100%;border-color:var(--faint)}
+  .route .line .d.done{border-color:var(--green);background:var(--green)}
+  .route .line .truck{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:14px;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.15));transition:left .5s ease}
+
+  /* status pills */
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;
+    padding:3px 9px;border-radius:999px;letter-spacing:.01em;white-space:nowrap}
+  .pill .pd{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pill.teal{background:var(--teal-soft);color:var(--teal-deep)}
+  .pill.amber{background:var(--amber-soft);color:var(--amber-deep)}
+  .pill.green{background:var(--green-soft);color:var(--green)}
+  .pill.violet{background:var(--violet-soft);color:var(--violet)}
+  .pill.blue{background:var(--blue-soft);color:var(--blue)}
+  .pill.red{background:var(--red-soft);color:var(--red)}
+  .pill.grey{background:var(--line-2);color:var(--muted)}
+  .money{font-family:var(--m-font);font-weight:700;color:var(--amber-deep)}
+  .money .cur{color:var(--faint);font-weight:400;margin-right:1px}
+
+  /* empty state */
+  .empty{text-align:center;padding:54px 24px;border:1.5px dashed var(--line);border-radius:var(--r);
+    background:var(--surface-2);color:var(--muted)}
+  .empty .e-ic{font-size:34px;opacity:.5}
+  .empty h4{font-family:var(--d-font);color:var(--text);margin:10px 0 4px;font-size:16px;font-weight:600}
+  .empty p{margin:0 auto 16px;max-width:42ch;font-size:13.5px}
+
+  /* skeleton */
+  .skel{height:150px;border-radius:var(--r);background:linear-gradient(100deg,var(--line-2) 30%,#f4f6f4 50%,var(--line-2) 70%);
+    background-size:200% 100%;animation:sh 1.2s infinite}
+  @keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+
+  /* filters */
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .filters select,.filters input{padding:8px 10px;border:1px solid var(--line);border-radius:9px;
+    background:var(--surface);font-size:13px}
+  .filters .lbl{font-size:12px;color:var(--muted);font-weight:600}
+
+  /* list rows (bids, trips compact) */
+  .rows{display:flex;flex-direction:column;gap:10px}
+  .row{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;
+    box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .row .grow{flex:1;min-width:160px}
+  .row .row-t{font-weight:600;font-family:var(--d-font);font-size:14.5px}
+  .row .row-s{font-size:12.5px;color:var(--muted);margin-top:2px}
+  /* Fixed-width columns so price/status and buttons line up row to row,
+     whether a row has one action or two. */
+  .row .amt{width:110px;flex:none;text-align:right}
+  .row .amt .pill{margin-top:4px}
+  .row .acts{width:160px;flex:none;display:flex;gap:8px;justify-content:flex-end}
+  @media(max-width:620px){
+    .row .amt{width:auto;text-align:left}
+    .row .acts{width:auto;flex:1;justify-content:flex-end}
+  }
+
+  /* modal */
+  .scrim{position:fixed;inset:0;background:rgba(8,24,22,.5);backdrop-filter:blur(3px);
+    display:none;place-items:center;z-index:60;padding:20px}
+  .scrim.show{display:grid}
+  .modal{background:var(--surface);border-radius:18px;width:100%;max-width:520px;box-shadow:var(--shadow-lg);
+    max-height:90vh;overflow:auto}
+  .modal.wide{max-width:760px}
+  .modal .m-head{padding:20px 22px 6px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .modal .m-head h3{font-family:var(--d-font);font-weight:600;font-size:18px;margin:0;letter-spacing:-.01em}
+  .modal .m-head .x{border:0;background:var(--line-2);width:30px;height:30px;border-radius:8px;font-size:16px;color:var(--muted)}
+  .modal .m-body{padding:14px 22px 22px}
+  .modal .m-foot{padding:0 22px 22px;display:flex;gap:10px;justify-content:flex-end}
+  .chat-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+  .chat-participants{font-size:13px;color:var(--muted);}
+  .chat-thread{display:flex;flex-direction:column;gap:12px;max-height:360px;overflow:auto;padding-right:4px;margin-bottom:18px}
+  .chat-row{display:flex;gap:10px;align-items:flex-start}
+  .chat-row.mine{justify-content:flex-end}
+  .chat-bubble{max-width:72%;padding:12px 14px;border-radius:18px;line-height:1.45;position:relative}
+  .chat-bubble.mine{background:var(--teal);color:#04302c;border-bottom-right-radius:6px}
+  .chat-bubble.theirs{background:var(--surface-2);color:var(--text);border-bottom-left-radius:6px}
+  .chat-meta{font-size:11px;color:var(--faint);margin-top:4px;text-align:right}
+  .chat-form textarea{width:100%;min-height:100px;resize:vertical;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);margin-bottom:12px}
+  .chat-form .btn{min-width:120px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.grid2{grid-template-columns:1fr}}
+
+  /* map */
+  #map{height:330px;border-radius:var(--r);border:1px solid var(--line);overflow:hidden;background:var(--line-2)}
+  .leaflet-container{font-family:var(--b-font)}
+  .track-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+  .track-meta .tm{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .track-meta .tm .l{font-size:11px;color:var(--muted)}
+  .track-meta .tm .v{font-weight:600;font-family:var(--m-font);font-size:13.5px;margin-top:2px}
+
+  /* toast */
+  #toasts{position:fixed;bottom:20px;right:20px;z-index:90;display:flex;flex-direction:column;gap:10px;max-width:340px}
+  .toast{background:var(--ink);color:#eafaf7;padding:12px 15px;border-radius:12px;box-shadow:var(--shadow-lg);
+    font-size:13.5px;display:flex;gap:10px;align-items:flex-start;animation:tin .25s ease}
+  .toast.ok{border-left:3px solid var(--teal)} .toast.bad{border-left:3px solid var(--red)}
+  .toast.info{border-left:3px solid var(--amber)}
+  @keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+
+  .stars{display:inline-flex;gap:3px;font-size:20px;color:var(--line)}
+  .stars span{cursor:pointer;transition:.1s}
+  .stars span.on{color:var(--amber)}
+
+  .hint{font-size:12px;color:var(--faint);margin-top:5px}
+  .divider{height:1px;background:var(--line);margin:16px 0}
+
+  /* ---------- Admin: people management ---------- */
+  .auth-note{display:flex;gap:10px;align-items:flex-start;background:var(--teal-soft);color:var(--teal-deep);
+    border-radius:var(--r-sm);padding:11px 13px;font-size:12.5px;line-height:1.45;margin-bottom:18px}
+  .auth-title{font-family:var(--d-font);font-weight:600;font-size:22px;letter-spacing:-.02em;margin:0 0 4px}
+  .auth-lede{color:var(--muted);font-size:13.5px;margin:0 0 20px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .toolbar .search{flex:1;min-width:200px;position:relative}
+  .toolbar .search input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:10px;
+    background:var(--surface);font-size:13.5px}
+  .toolbar .search input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+  .toolbar .search .ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:13px}
+  .seg{display:inline-flex;gap:3px;background:var(--line-2);padding:3px;border-radius:10px;flex-wrap:wrap}
+  .seg button{border:0;background:transparent;padding:6px 11px;border-radius:8px;font-size:12.5px;
+    font-weight:600;color:var(--muted)}
+  .seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+  .tbl-wrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
+    overflow-x:auto}
+  table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
+  .tbl th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);
+    font-weight:600;padding:11px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+  .tbl td{padding:12px 16px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+  .tbl tr:last-child td{border-bottom:0}
+  .tbl tbody tr{cursor:pointer;transition:background .12s}
+  .tbl tbody tr:hover{background:var(--surface-2)}
+  .tbl .sub{font-size:12px;color:var(--muted)}
+  .tbl .acts{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}
+  .who{display:flex;align-items:center;gap:11px;min-width:0}
+  .who .av{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;
+    font-family:var(--d-font);font-weight:700;font-size:14px;background:var(--teal-soft);color:var(--teal-deep)}
+  .who .av.driver{background:var(--amber-soft);color:var(--amber-deep)}
+  .who .av.admin{background:var(--violet-soft);color:var(--violet)}
+  .who .nm{font-weight:600;line-height:1.25}
+  .pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;
+    font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .pager .r{display:flex;gap:8px}
+  .check{display:flex;align-items:center;gap:9px;font-size:13.5px;margin:4px 0 12px;cursor:pointer}
+  .check input{width:16px;height:16px;accent-color:var(--teal)}
+  .form-sec{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:600;
+    margin:6px 0 10px;display:flex;align-items:center;gap:10px}
+  .form-sec::after{content:"";flex:1;height:1px;background:var(--line)}
+  .detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+  .detail .tm{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+  .detail .tm .l{font-size:11px;color:var(--muted)}
+  .detail .tm .v{font-weight:600;font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}
+  .docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .doc{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-2);text-decoration:none}
+  .doc img{display:block;width:100%;height:130px;object-fit:cover;background:var(--line-2)}
+  .doc .cap{padding:8px 10px;font-size:12px;color:var(--muted)}
+  .doc.none{display:grid;place-items:center;height:162px;color:var(--faint);font-size:12.5px;border-style:dashed}
+  .attn{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px}
+  .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:24px}
+  .quick button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);
+    padding:16px 18px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;transition:.15s}
+  .quick button:hover{border-color:var(--teal);transform:translateY(-1px)}
+  .quick .q-ic{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:20px;flex:none}
+  .quick .q-t{font-family:var(--d-font);font-weight:600;font-size:15px}
+  .quick .q-s{font-size:12.5px;color:var(--muted)}
+
+  @media(max-width:860px){
+    #app.show{grid-template-columns:1fr}
+    .rail{position:fixed;left:0;top:0;z-index:50;transform:translateX(-100%);transition:.2s;
+      width:264px;box-shadow:var(--shadow-lg)}
+    .rail.open{transform:none}
+    .topbar .menu{display:grid;place-items:center;width:38px;height:38px;border-radius:9px;
+      border:1px solid var(--line);background:var(--surface)}
+    .scrim.rail-scrim.show{z-index:45}
+    .auth-card{grid-template-columns:1fr;max-width:440px}
+    .auth-aside{display:none}
+    .content{padding:18px 16px 60px}
+    .topbar{padding:13px 16px}
+  }
+  /* ---------- Messages (WhatsApp-style) ---------- */
+  .wa{--wa-bar:#f0f2f5;--wa-green:#00a884;--wa-out:#d9fdd3;--wa-in:#ffffff;--wa-meta:#667781;
+    --wa-text:#111b21;--wa-sub:#667781;--wa-line:#e9edef;
+    display:grid;grid-template-columns:minmax(280px,370px) 1fr;height:calc(100dvh - 165px);min-height:460px;
+    background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);color:var(--wa-text)}
+  .wa-side{display:flex;flex-direction:column;border-right:1px solid var(--wa-line);min-width:0;background:#fff}
+  .wa-main{display:flex;flex-direction:column;min-width:0;background:#efeae2}
+  .wa-bar{height:60px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px 0 16px;background:var(--wa-bar)}
+  .wa-title{font-weight:700;font-size:19px;flex:1;font-family:var(--d-font)}
+  .wa-icon{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:#54656f;display:grid;place-items:center;font-size:18px;flex:none}
+  .wa-icon:hover{background:rgba(11,20,26,.07)}
+  .wa-search{margin:8px 12px;display:flex;align-items:center;gap:10px;background:var(--wa-bar);border-radius:8px;padding:0 12px;height:36px;color:#54656f;flex:none}
+  .wa-search input{flex:1;min-width:0;border:0;background:transparent;outline:none;color:var(--wa-text)}
+  .wa-list{flex:1;overflow-y:auto}
+  .wa-item{display:flex;gap:13px;align-items:center;padding-left:14px;cursor:pointer}
+  .wa-item:hover{background:#f5f6f6}
+  .wa-item.on{background:#f0f2f5}
+  .wa-it-body{flex:1;min-width:0;border-bottom:1px solid var(--wa-line);padding:12px 14px 12px 0}
+  .wa-it-top,.wa-it-bot{display:flex;align-items:center;gap:8px}
+  .wa-it-bot{margin-top:2px}
+  .wa-name{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wa-time{font-size:12px;color:var(--wa-meta);flex:none}
+  .wa-item.unread .wa-time{color:#1fa855;font-weight:600}
+  .wa-prev{flex:1;min-width:0;font-size:13.5px;color:var(--wa-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wa-prev .wa-tick{vertical-align:-1px;margin-right:2px}
+  .wa-badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#25d366;color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;flex:none}
+  .wa-role{font-size:11px;color:var(--wa-sub);border:1px solid var(--wa-line);border-radius:6px;padding:0 6px;flex:none}
+  .wa-av{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:600;font-size:16px;color:#fff;background:#6a7f8a}
+  .wa-av.driver{background:#1f9d6b}
+  .wa-av.shipper{background:#2f7fd1}
+  .wa-head .wa-av{width:40px;height:40px;font-size:14px}
+  .wa-sec{padding:16px 16px 8px;font-size:13px;color:#008069;font-weight:600}
+  .wa-back{border:0;background:transparent;color:#008069;font-weight:600;padding:10px 16px;text-align:left;width:100%}
+  .wa-back:hover{background:#f5f6f6}
+  .wa-hint{padding:28px 20px;text-align:center;color:var(--wa-sub);font-size:13.5px}
+  .wa-head-txt{flex:1;min-width:0}
+  .wa-sub{font-size:12.5px;color:var(--wa-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wa-back-btn{display:none}
+  .wa-thread{flex:1;overflow-y:auto;padding:12px 7% 12px;display:flex;flex-direction:column;
+    background-color:#efeae2;background-image:radial-gradient(rgba(84,101,111,.09) 1px,transparent 1.4px);background-size:20px 20px}
+  .wa-chip{align-self:center;background:#fff;color:#54656f;font-size:12.5px;padding:5px 12px;border-radius:8px;margin:10px 0 6px;
+    box-shadow:0 1px .5px rgba(11,20,26,.13);text-align:center;max-width:85%}
+  .wa-chip.wa-sys{background:#ffeecd;line-height:1.45}
+  .wa-row{display:flex;margin-top:2px}
+  .wa-row.first{margin-top:10px}
+  .wa-row.out{justify-content:flex-end}
+  .wa-bub{position:relative;max-width:65%;padding:6px 8px 8px 9px;border-radius:7.5px;font-size:14.2px;line-height:19px;
+    box-shadow:0 1px .5px rgba(11,20,26,.13);overflow-wrap:anywhere}
+  .wa-row.in .wa-bub{background:var(--wa-in)}
+  .wa-row.out .wa-bub{background:var(--wa-out)}
+  .wa-row.first.in .wa-bub{border-top-left-radius:0}
+  .wa-row.first.out .wa-bub{border-top-right-radius:0}
+  .wa-row.first .wa-bub::before{content:"";position:absolute;top:0;width:8px;height:13px}
+  .wa-row.first.in .wa-bub::before{left:-8px;background:var(--wa-in);clip-path:polygon(0 0,100% 0,100% 100%)}
+  .wa-row.first.out .wa-bub::before{right:-8px;background:var(--wa-out);clip-path:polygon(0 0,100% 0,0 100%)}
+  .wa-spacer{display:inline-block;width:52px;height:1px}
+  .wa-row.out .wa-spacer{width:72px}
+  .wa-meta{position:absolute;right:7px;bottom:3px;font-size:11px;color:var(--wa-meta);display:flex;align-items:center;gap:3px;white-space:nowrap}
+  .wa-tick{color:#8696a0;display:inline-flex}
+  .wa-tick.read{color:#53bdeb}
+  .wa-del{color:var(--wa-meta);font-style:italic}
+  .wa-imp{font-size:11px;font-weight:700;letter-spacing:.05em;color:#b7791f;margin-bottom:2px}
+  .wa-compose{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 14px;background:var(--wa-bar)}
+  .wa-input{flex:1;background:#fff;border-radius:8px;padding:10px 12px;display:flex}
+  .wa-input textarea{flex:1;border:0;outline:none;resize:none;background:transparent;font-size:15px;line-height:20px;
+    height:20px;max-height:120px;color:var(--wa-text);padding:0}
+  .wa-send{width:42px;height:42px;border-radius:50%;border:0;background:var(--wa-green);color:#fff;display:grid;place-items:center;flex:none}
+  .wa-send:hover{background:#008f6f}
+  .wa-send:disabled{opacity:.5;cursor:default}
+  .wa-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;
+    background:#f0f2f5;border-bottom:6px solid #25d366}
+  .wa-empty h3{font-weight:300;font-size:28px;margin:14px 0 8px;color:#41525d}
+  .wa-empty p{color:var(--wa-sub);max-width:380px;margin:0 0 18px;font-size:14px}
+  .wa-empty-ic{width:88px;height:88px;border-radius:50%;background:#dfe5e7;display:grid;place-items:center;font-size:40px}
+  @media(max-width:860px){
+    .wa{grid-template-columns:1fr;height:calc(100dvh - 150px)}
+    .wa .wa-main{display:none}
+    .wa.has-chat .wa-side{display:none}
+    .wa.has-chat .wa-main{display:flex}
+    .wa-back-btn{display:grid}
+    .wa-bub{max-width:85%}
+    .wa-thread{padding:10px 12px}
+  }
+  /* ---------- Live map ---------- */
+  .live{display:grid;grid-template-columns:1fr 340px;gap:16px}
+  #live-map{height:calc(100dvh - 230px);min-height:420px;border-radius:var(--r);border:1px solid var(--line);overflow:hidden;background:var(--line-2)}
+  .live-side{display:flex;flex-direction:column;gap:10px;height:calc(100dvh - 230px);min-height:420px;min-width:0}
+  .live-item{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+  .live-item:hover{border-color:var(--teal)}
+  .live-item.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-soft);background:var(--teal-soft)}
+  .live-item .row-t,.live-card .row-t{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}
+  .live-item .row-s{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .live-item .ell,.live-card .ell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .live-scroll{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;flex:1}
+  .live-search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+    border-radius:10px;padding:0 12px;color:var(--muted)}
+  .live-search:focus-within{border-color:var(--teal)}
+  .live-search input{border:0;outline:0;background:transparent;padding:10px 0;flex:1;min-width:0;font:inherit;color:inherit}
+  .live-seg{display:flex}
+  .live-side .muted,.live-card .muted{color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+  .live-seg button{flex:1}
+  .live-card{background:var(--surface);border:1px solid var(--teal);border-radius:12px;padding:12px 14px}
+  .live-kv{display:flex;gap:10px;font-size:13px;padding:3px 0}
+  .live-kv span{color:var(--muted);width:64px;flex:none}
+  .live-kv b{font-weight:500;min-width:0;overflow-wrap:anywhere}
+  .live-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .live-pin{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;
+    border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+  .live-truck{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:19px;
+    box-shadow:0 0 0 4px rgba(14,159,142,.35),0 2px 6px rgba(0,0,0,.35)}
+  .live-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:12px}
+  .live-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .live-dot{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  /* ---------- Stars / announcements ---------- */
+  .stars{color:#f0a338;letter-spacing:1px;white-space:nowrap}
+  .stars .off{color:var(--line)}
+  .phone-prev{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+  .phone-prev .ic{width:30px;height:30px;border-radius:8px;background:#ffb020;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+  @media(max-width:980px){ .live{grid-template-columns:1fr} .live-side{height:auto;min-height:0} .live-scroll{max-height:60vh} #live-map{height:60vh} }
+</style>
+</head>
+<body>
+
+<!-- ============ AUTH ============ -->
+<div id="auth">
+  <div class="auth-card">
+    <aside class="auth-aside">
+      <div class="brand">◳ TruckRequest</div>
+      <h1>The admin console for the TruckRequest marketplace.</h1>
+      <p>Onboard drivers and shippers, verify their documents, and watch every load move from pickup to escrow release.</p>
+      <svg class="route-deco" viewBox="0 0 100 2" preserveAspectRatio="none"><line x1="0" y1="1" x2="100" y2="1" stroke="#2c6f67" stroke-width="2" stroke-dasharray="3 3"/></svg>
+      <div class="flow">
+        <span>Post</span><span>Bid</span><span>Accept</span><span>Track</span><span>Deliver</span><span>Release</span><span>Rate</span>
+      </div>
+    </aside>
+    <main class="auth-main">
+      <h2 class="auth-title">Administrator sign in</h2>
+      <p class="auth-lede">Use your admin account to manage the platform.</p>
+      <div class="auth-note"><span>ℹ</span><span>Drivers and shippers sign in on the TruckRequest mobile app. Their accounts can't open this console.</span></div>
+
+      <form id="form-login" onsubmit="return Auth.login(event)">
+        <div class="field"><label>Username</label><input name="username" autocomplete="username" required></div>
+        <div class="field"><label>Password</label><input name="password" type="password" autocomplete="current-password" required></div>
+        <div class="err" id="login-err"></div>
+        <button class="btn block" type="submit">Sign in</button>
+      </form>
+
+      <div class="auth-foot">
+        <span class="api-chip"><span class="dot" id="auth-dot"></span><span id="auth-api" class="mono"></span>
+          <button onclick="UI.editApi()">change</button></span>
+        <span style="font-size:12px;color:var(--faint)">DRF · JWT</span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <aside class="rail" id="rail">
+    <div class="brand">◳ TruckRequest</div>
+    <div class="role-badge">
+      <div class="av" id="r-av">–</div>
+      <div style="min-width:0"><div class="nm" id="r-name">–</div><div class="rl" id="r-role">–</div></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="spacer"></div>
+    <div class="railfoot">
+      <div class="api" onclick="UI.editApi()" title="API base">
+        <span class="dot" id="rail-dot"></span><span class="url" id="rail-api"></span>
+      </div>
+      <div class="nav"><button onclick="Auth.logout()"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg></span>Sign out</button></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu" onclick="UI.toggleRail()">☰</button>
+      <div><h2 id="page-title">Overview</h2><div class="sub" id="page-sub"></div></div>
+      <div class="actions" id="page-actions"></div>
+    </header>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div class="scrim rail-scrim" onclick="UI.toggleRail(false)"></div>
+<div class="scrim" id="modal-scrim"><div class="modal" id="modal"></div></div>
+<div id="toasts"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   TruckRequest Dispatch Console — talks to the Django + DRF API.
+   Endpoints & field names mirror README.md + smoke_test.py.
+============================================================ */
+
+const LS = {
+  base:"TruckRequest.apiBase", access:"TruckRequest.access",
+  refresh:"TruckRequest.refresh", user:"TruckRequest.user"
+};
+function defaultBase(){
+  const o = location.origin;
+  if(o && /^https?:/.test(o) && !o.startsWith("file")) return o.replace(/\/$/,"")+"/api";
+  return "http://localhost:8000/api";
+}
+const State = {
+  base: localStorage.getItem(LS.base) || defaultBase(),
+  access: localStorage.getItem(LS.access) || null,
+  refresh: localStorage.getItem(LS.refresh) || null,
+  user: JSON.parse(localStorage.getItem(LS.user) || "null"),
+  view: "overview",
+  counts: {},
+};
+function saveSession(){
+  localStorage.setItem(LS.base, State.base);
+  if(State.access) localStorage.setItem(LS.access, State.access); else localStorage.removeItem(LS.access);
+  if(State.refresh) localStorage.setItem(LS.refresh, State.refresh); else localStorage.removeItem(LS.refresh);
+  if(State.user) localStorage.setItem(LS.user, JSON.stringify(State.user)); else localStorage.removeItem(LS.user);
+}
+
+/* ---------------- HTTP layer ---------------- */
+const API = {
+  url(p){ return State.base.replace(/\/$/,"") + (p.startsWith("/")?p:"/"+p); },
+  async raw(method, path, body, {auth=true, isForm=false, retry=true}={}){
+    const headers = {};
+    if(auth && State.access) headers["Authorization"] = "Bearer "+State.access;
+    let payload;
+    if(isForm){ payload = body; }
+    else if(body!==undefined){ headers["Content-Type"]="application/json"; payload = JSON.stringify(body); }
+    let res;
+    try{
+      res = await fetch(this.url(path), {method, headers, body:payload});
+    }catch(e){
+      throw new ApiError(0, {detail:"Network error — is the server running and reachable at "+State.base+"?"});
+    }
+    if(res.status===401 && auth && retry && State.refresh){
+      const ok = await Auth.tryRefresh();
+      if(ok) return this.raw(method, path, body, {auth, isForm, retry:false});
+    }
+    let data=null;
+    const txt = await res.text();
+    if(txt){ try{ data=JSON.parse(txt); }catch(_){ data={detail:txt}; } }
+    if(!res.ok) throw new ApiError(res.status, data);
+    return data;
+  },
+  get(p,o){return this.raw("GET",p,undefined,o)},
+  del(p,o){return this.raw("DELETE",p,undefined,o)},
+  post(p,b,o){return this.raw("POST",p,b,o)},
+  patch(p,b,o){return this.raw("PATCH",p,b,o)},
+};
+class ApiError extends Error{
+  constructor(status,data){ super(ApiError.msg(data)); this.status=status; this.data=data; }
+  static msg(d){
+    if(!d) return "Request failed";
+    if(typeof d==="string") return d;
+    if(d.detail) return d.detail;
+    // collect first field error
+    const parts=[];
+    for(const k in d){
+      const v=d[k];
+      parts.push((k==="non_field_errors"?"":k+": ")+(Array.isArray(v)?v.join(", "):v));
+    }
+    return parts.join(" · ") || "Request failed";
+  }
+}
+function asList(d){ if(Array.isArray(d)) return d; if(d&&Array.isArray(d.results)) return d.results; return d?[d]:[]; }
+
+/* ---------------- Auth ---------------- */
+const Auth = {
+  async login(e){
+    e.preventDefault();
+    const f=e.target, err=document.getElementById("login-err"); err.textContent="";
+    const btn=f.querySelector("button"); btn.disabled=true;
+    try{
+      const d = await API.post("/auth/login/", {username:f.username.value, password:f.password.value}, {auth:false});
+      State.access=d.access; State.refresh=d.refresh; State.user=d.user || null;
+      if(!State.user){ try{ State.user = await API.get("/auth/me/"); }catch(_){ } }
+      if(!isAdmin()){
+        State.access=State.refresh=State.user=null; saveSession();
+        err.textContent="This console is for administrators only. Drivers and shippers should use the mobile app.";
+        return false;
+      }
+      saveSession(); UI.enterApp();
+    }catch(ex){ err.textContent = ex.status===0?ex.message:"Sign-in failed — check your username and password."; }
+    finally{ btn.disabled=false; }
+    return false;
+  },
+  async tryRefresh(){
+    if(!State.refresh) return false;
+    try{
+      const d = await API.post("/auth/refresh/", {refresh:State.refresh}, {auth:false, retry:false});
+      if(d&&d.access){ State.access=d.access; saveSession(); return true; }
+    }catch(_){}
+    Auth.logout(); return false;
+  },
+  logout(){
+    State.access=State.refresh=State.user=null; saveSession();
+    document.getElementById("app").classList.remove("show");
+    document.getElementById("auth").style.display="grid";
+  }
+};
+
+/* ---------------- Helpers ---------------- */
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+function money(v){ const n=Number(v); return '<span class="money"><span class="cur">$</span>'+(isFinite(n)?n.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:2}):esc(v))+'</span>'; }
+function fmtDate(s){ if(!s) return "—"; const d=new Date(s); return isNaN(d)?esc(s):d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}); }
+function fmtTime(s){ if(!s) return "—"; const d=new Date(s); return isNaN(d)?esc(s):d.toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); }
+function timeAgo(s){ if(!s) return ""; const d=new Date(s); if(isNaN(d)) return ""; const sec=(Date.now()-d.getTime())/1000;
+  if(sec<60)return"just now"; if(sec<3600)return Math.floor(sec/60)+"m ago"; if(sec<86400)return Math.floor(sec/3600)+"h ago"; return Math.floor(sec/86400)+"d ago"; }
+function titleCase(s){ return String(s||"").replace(/[_-]/g," ").replace(/\b\w/g,c=>c.toUpperCase()); }
+function initials(s){ s=String(s||"?").trim(); return (s[0]||"?").toUpperCase(); }
+const role = ()=> (State.user&&State.user.role)||"";
+const isShipper = ()=> role()==="shipper";
+const isDriver  = ()=> role()==="driver"||role()==="fleet_owner";
+const isAdmin   = ()=> role()==="admin";
+
+const STATUS = {
+  open:"teal", assigned:"blue", booked:"blue", in_transit:"amber", picked_up:"amber",
+  delivered:"violet", completed:"green", cancelled:"grey", rejected:"red",
+  accepted:"green", pending:"amber", held:"amber", in_escrow:"amber", escrow:"amber",
+  released:"green", paid:"green", created:"grey", refunded:"red",
+};
+function pill(s){ const k=String(s||"").toLowerCase(); const c=STATUS[k]||"grey";
+  return '<span class="pill '+c+'"><span class="pd"></span>'+esc(titleCase(s||"—"))+'</span>'; }
+
+function routeLine(origin,dest,progress,done){
+  progress = Math.max(0,Math.min(1,progress||0));
+  const truckLeft = (progress*100).toFixed(1)+"%";
+  return ''+
+  '<div class="route">'+
+    '<div class="end"><span class="city">'+esc(origin||"Origin")+'</span><span class="tag">Pickup</span></div>'+
+    '<div class="line">'+
+      '<div class="base"></div>'+
+      '<div class="fill" style="width:'+truckLeft+'"></div>'+
+      '<div class="o"></div><div class="d'+(done?" done":"")+'"></div>'+
+      (progress>0&&progress<1?'<div class="truck" style="left:'+truckLeft+'">🚚</div>':'')+
+    '</div>'+
+    '<div class="end r"><span class="city">'+esc(dest||"Destination")+'</span><span class="tag">Dropoff</span></div>'+
+  '</div>';
+}
+function tripProgress(status){
+  const m={created:0,accepted:.08,picked_up:.28,in_transit:.62,delivered:1,completed:1};
+  return m[String(status||"").toLowerCase()] ?? 0;
+}
+
+/* ---------------- UI shell ---------------- */
+const UI = {
+  toggleRail(force){
+    const r=document.getElementById("rail"), s=document.querySelector(".rail-scrim");
+    const open = force===undefined ? !r.classList.contains("open") : force;
+    r.classList.toggle("open",open); s.classList.toggle("show",open);
+  },
+  setApiChips(){
+    const short = State.base.replace(/^https?:\/\//,"");
+    document.getElementById("auth-api").textContent = short;
+    document.getElementById("rail-api").textContent = short;
+  },
+  setDot(state){ // 'ok'|'bad'|'wait'|''
+    ["auth-dot","rail-dot"].forEach(id=>{ const d=document.getElementById(id);
+      d.className="dot"+(state?" "+state:""); });
+  },
+  editApi(){
+    const cur=State.base;
+    const v=prompt("API base URL (include /api)\n\nExamples:\n  http://localhost:8000/api\n  http://10.0.2.2:8000/api\n  http://192.168.1.20:8000/api", cur);
+    if(v && v.trim()){ State.base=v.trim().replace(/\/$/,""); saveSession(); UI.setApiChips(); UI.ping(); }
+  },
+  async ping(){
+    UI.setDot("wait");
+    try{ await fetch(API.url("/")); UI.setDot("ok"); }
+    catch(_){ // try a known endpoint
+      try{ await fetch(API.url("/auth/login/"),{method:"OPTIONS"}); UI.setDot("ok"); }
+      catch(__){ UI.setDot("bad"); }
+    }
+  },
+  enterApp(){
+    document.getElementById("auth").style.display="none";
+    const app=document.getElementById("app"); app.classList.add("show");
+    const u=State.user||{};
+    document.getElementById("r-av").textContent=initials(u.company_name||u.username);
+    document.getElementById("r-name").textContent=u.company_name||u.username||"User";
+    document.getElementById("r-role").textContent=titleCase(u.role||"");
+    UI.buildNav(); UI.setApiChips(); UI.setDot("ok");
+    Views.refreshMessageCount();
+    clearInterval(Views._msgTimer);
+    Views._msgTimer=setInterval(()=>{ if(State.access) Views.refreshMessageCount(); },20000);
+    Views.refreshPendingCounts();
+    Router.go("overview");
+  },
+  buildNav(){
+    // One line-icon set, drawn in the text colour, so every row looks the same.
+    const P = {
+      overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+      drivers:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+      shippers:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+      admins:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>',
+      live:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+      loads:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+      bids:'<path d="M20.6 13.4L13.4 20.6a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+      trips:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 000-7h-9a3.5 3.5 0 010-7H16"/>',
+      vehicles:'<path d="M1 6h13v10H1zM14 10h4l3 3v3h-7z"/><circle cx="5.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+      payments:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+      messages:'<path d="M21 11.5a8.4 8.4 0 01-12.3 7.5L3 21l2-5.6A8.4 8.4 0 1121 11.5z"/>',
+      announcements:'<path d="M3 11v2a1 1 0 001 1h3l5 4V6L7 10H4a1 1 0 00-1 1z"/><path d="M16 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+      reviews:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z"/>',
+      settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
+    };
+    const svg = v=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" '+
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[v]+'</svg>';
+    const groups = [
+      ["Accounts", [["overview","Overview"],["drivers","Drivers"],["shippers","Shippers"],["admins","Admins"]]],
+      ["Operations", [["live","Live map"],["loads","Loads"],["bids","Bids"],["trips","Trips"],["vehicles","Vehicles"],["payments","Payments"]]],
+      ["Communication", [["messages","Messages"],["announcements","Announcements"]]],
+      ["Platform", [["reviews","Reviews"],["settings","Settings"]]],
+    ];
+    document.getElementById("nav").innerHTML = groups.map(([g,items])=>
+      '<div class="navlbl">'+g+'</div>'+items.map(([v,lbl])=>
+      '<button data-v="'+v+'" onclick="Router.go(\''+v+'\')"><span class="ic">'+svg(v)+'</span>'+lbl+
+      '<span class="cnt" id="cnt-'+v+'" style="display:none"></span></button>').join("")).join("");
+  },
+  setActive(v){ document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); },
+  setCount(v,n){ const el=document.getElementById("cnt-"+v); if(!el)return;
+    if(n>0){ el.textContent=n; el.style.display=""; } else el.style.display="none"; },
+  page(title,sub,actions){
+    document.getElementById("page-title").textContent=title;
+    document.getElementById("page-sub").textContent=sub||"";
+    document.getElementById("page-actions").innerHTML=actions||"";
+  },
+  content(html){ document.getElementById("content").innerHTML=html; },
+  skeletons(n){ return '<div class="grid">'+Array(n||3).fill('<div class="skel"></div>').join("")+'</div>'; },
+};
+
+/* ---------------- Toast ---------------- */
+function toast(msg,kind){ const t=document.createElement("div"); t.className="toast "+(kind||"info");
+  t.innerHTML='<span>'+(kind==="ok"?"✓":kind==="bad"?"⚠":"ℹ")+'</span><span>'+esc(msg)+'</span>';
+  document.getElementById("toasts").appendChild(t);
+  setTimeout(()=>{ t.style.opacity="0"; t.style.transition=".3s"; setTimeout(()=>t.remove(),300); }, 3800); }
+
+/* ---------------- Modal ---------------- */
+const Modal = {
+  open(html){ document.getElementById("modal").innerHTML=html;
+    document.getElementById("modal-scrim").classList.add("show"); },
+  close(){ document.getElementById("modal-scrim").classList.remove("show");
+    if(Track._timer){ clearInterval(Track._timer); Track._timer=null; } },
+};
+document.getElementById("modal-scrim").addEventListener("click",e=>{ if(e.target.id==="modal-scrim") Modal.close(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") Modal.close(); });
+
+/* ============================================================
+   Router / Views
+============================================================ */
+const Router = {
+  async go(v){
+    State.view=v; UI.setActive(v); UI.toggleRail(false);
+    try{
+      if(v==="overview") return await Views.overview();
+      if(PEOPLE[v])      return await People.list(v);
+      if(v==="loads")    return await Views.adminLoads();
+      if(v==="bids")     return await Views.adminBids();
+      if(v==="messages") return await Views.conversations();
+      if(v==="trips")    return await Views.trips();
+      if(v==="vehicles") return await Vehicles.list();
+      if(v==="payments") return await Payments.list();
+      if(v==="live")     return await LiveMap.open();
+      if(v==="announcements") return await Announce.open();
+      if(v==="reviews")  return await Reviews.list();
+      if(v==="settings") return await AppSettings.open();
+    }catch(ex){ UI.content(Views.errorBox(ex)); }
+  }
+};
+
+const Views = {
+  errorBox(ex){
+    return '<div class="empty"><div class="e-ic">⚠️</div><h4>Could not load this</h4>'+
+      '<p>'+esc(ex.message||"Something went wrong")+'</p>'+
+      '<button class="btn ghost sm" onclick="Router.go(State.view)">Try again</button></div>';
+  },
+  emptyBox(icon,title,body,cta){
+    return '<div class="empty"><div class="e-ic">'+icon+'</div><h4>'+esc(title)+'</h4><p>'+esc(body)+'</p>'+(cta||"")+'</div>';
+  },
+
+  /* ---------- OVERVIEW ---------- */
+  async overview(){
+    UI.page("Overview","Welcome back, "+(State.user.first_name||State.user.username),
+      '<button class="btn ghost sm" onclick="People.form(\'shippers\')">+ Shipper</button>'+
+      '<button class="btn sm" onclick="People.form(\'drivers\')">+ Driver</button>');
+    UI.content(UI.skeletons(4));
+    const soft = p=>API.get(p).catch(()=>null);
+    const [drv, drvPend, shp, shpPend, openLoads, bids, trips] = await Promise.all([
+      API.get("/admin/users/?page_size=1&role="+PEOPLE.drivers.roles),
+      API.get("/admin/users/?page_size=5&is_active=true&is_verified=false&role="+PEOPLE.drivers.roles),
+      API.get("/admin/users/?page_size=1&role="+PEOPLE.shippers.roles),
+      API.get("/admin/users/?page_size=5&is_active=true&is_verified=false&role="+PEOPLE.shippers.roles),
+      soft("/loads/?status=open"), soft("/bids/"), soft("/trips/"),
+    ]);
+    const pendD=countOf(drvPend), pendS=countOf(shpPend);
+    UI.setCount("drivers",pendD); UI.setCount("shippers",pendS);
+
+    let html='<div class="kpis">'+
+      kpi("Drivers",countOf(drv),"🚚",pendD?pendD+" awaiting verification":"all verified",pendD>0)+
+      kpi("Shippers",countOf(shp),"📦",pendS?pendS+" awaiting verification":"all verified",pendS>0)+
+      kpi("Open loads",openLoads?countOf(openLoads):"—","▦","waiting for bids")+
+      kpi("Bids",bids?countOf(bids):"—","◇","placed all time")+
+      kpi("Trips",trips?countOf(trips):"—","⛟","created all time")+
+    '</div>';
+
+    html+='<div class="quick">'+
+      quick("drivers","🚚","var(--amber-soft)","Add a driver","Create a driver or fleet owner account")+
+      quick("shippers","📦","var(--teal-soft)","Add a shipper","Create an account for someone with goods to move")+
+    '</div>';
+
+    html+='<div class="attn">'+
+      '<div>'+sec("Drivers to verify",'<button class="btn ghost sm" onclick="People.list(\'drivers\',{status:\'pending\'})">See all</button>')+
+        attnList(asList(drvPend),"drivers","No drivers waiting. New sign-ups from the app appear here.")+'</div>'+
+      '<div>'+sec("Shippers to verify",'<button class="btn ghost sm" onclick="People.list(\'shippers\',{status:\'pending\'})">See all</button>')+
+        attnList(asList(shpPend),"shippers","No shippers waiting.")+'</div>'+
+    '</div>';
+    UI.content(html);
+  },
+
+  /* ---------- SIDEBAR BADGES ---------- */
+  async refreshPendingCounts(){
+    try{
+      const q = r=>API.get("/admin/users/?page_size=1"+STATUS_FILTERS.pending+"&role="+r);
+      const [d,s] = await Promise.all([q(PEOPLE.drivers.roles), q(PEOPLE.shippers.roles)]);
+      UI.setCount("drivers",countOf(d)); UI.setCount("shippers",countOf(s));
+    }catch(_){ }
+  },
+  async refreshMessageCount(){
+    try{
+      const chats = asList(await API.get("/messaging/admin/chats"));
+      Messaging._chats = chats;
+      UI.setCount("messages", chats.reduce((sum,c)=>sum+Number(c.unread||0),0));
+      if(State.view==="messages" && document.getElementById("wa-list")) Messaging.paintList();
+    }catch(_){ }
+  },
+
+  /* ---------- MESSAGES ---------- */
+  async conversations(){
+    UI.page("Messages","Chat with drivers and shippers. What you send arrives marked Important on their phone.");
+    Messaging.mount();
+    await Messaging.loadChats();
+    const p = Messaging._pending; Messaging._pending = null;
+    if(p) await Messaging.open(p.room, p.other);
+  },
+
+  /* ---------- TRIPS ---------- */
+  async trips(){
+    UI.page("Trips","Every haul on the platform, live and past");
+    UI.content(UI.skeletons(2));
+    const trips=asList(await API.get("/trips/"));
+    const done=t=>["completed","cancelled"].includes(String(t.status).toLowerCase());
+    const active=trips.filter(t=>!done(t)), past=trips.filter(done);
+    UI.setCount("trips",active.length);
+    if(!trips.length) return UI.content(Views.emptyBox("⛟","No trips yet",
+      "A trip is created when a shipper accepts a driver's bid.",""));
+    let html="";
+    if(active.length){ html+=sec("On the road"); html+='<div class="rows">'+active.map(tripRow).join("")+'</div>'; }
+    if(past.length){ html+=sec("Completed & cancelled"); html+='<div class="rows">'+past.map(tripRow).join("")+'</div>'; }
+    UI.content(html);
+  },
+
+  /* ---------- LOADS ---------- */
+  async adminLoads(){
+    UI.page("Loads","All loads posted by shippers");
+    UI.content(UI.skeletons(3));
+    const loads=asList(await API.get("/loads/"));
+    UI.setCount("loads",loads.filter(l=>String(l.status||"").toLowerCase()==="open").length);
+    if(!loads.length) return UI.content(Views.emptyBox("📦","No loads yet","Shippers post loads from the mobile app."));
+    const list = loads.map(l=>{
+      const st=String(l.status||"").toLowerCase();
+      const shipper=l.shipper_detail?.company_name||l.shipper?.company_name||l.shipper?.username||"shipper";
+      return `
+      <div class="row"><div class="grow"><div class="row-t">${esc(l.title||"Load #"+l.id)}</div>
+        <div class="row-s">${esc(l.origin||"")} → ${esc(l.destination||"")} · ${esc(shipper)} · posted ${esc(timeAgo(l.created_at))}</div></div>
+        <div class="amt">${money(l.budget)}<div>${pill(l.status)}</div></div>
+        <div class="acts"><button class="btn ghost sm" onclick="Views._openBids(${Number(l.id)}, this)">Bids</button>
+        ${st==="open"?`<button class="btn danger sm" onclick="Views._cancelLoad(${Number(l.id)}, this)">Cancel</button>`:""}</div></div>`;
+    }).join("");
+    UI.content('<div class="rows">'+list+'</div>');
+  },
+  async adminBids(){
+    UI.page("Bids","All bids placed by drivers");
+    UI.content(UI.skeletons(3));
+    const bids=asList(await API.get("/bids/"));
+    UI.setCount("bids",bids.filter(b=>String(b.status||"pending").toLowerCase()==="pending").length);
+    if(!bids.length) return UI.content(Views.emptyBox("◇","No bids yet","Drivers bid on loads from the mobile app."));
+    const rows = bids.map(b=>`
+      <div class="row"><div class="grow"><div class="row-t">${esc(b.load_detail?.title||"Load #"+(b.load_id||b.load?.id||b.load||"?"))}</div>
+        <div class="row-s">Driver: ${esc(b.driver_detail?.company_name||b.driver_detail?.username||b.driver?.username||"driver")} · placed ${esc(timeAgo(b.created_at))}</div></div>
+        <div class="amt">${money(b.price)}<div>${pill(b.status||"pending")}</div></div>
+        <div class="acts"><button class="btn ghost sm" onclick="Messaging.startWith(${Number(uid(b.driver_detail||b.driver))})">Message driver</button></div></div>`
+    ).join("");
+    UI.content('<div class="rows">'+rows+'</div>');
+  },
+};
+
+/* ---------------- Card / row builders ---------------- */
+function kpi(label,val,icon,desc,accent){
+  return '<div class="kpi'+(accent?" accent":"")+'"><span class="k-ic">'+icon+'</span>'+
+    '<div class="k-l">'+esc(label)+'</div><div class="k-v">'+(typeof val==="string"&&val[0]==="$"?
+      '<small>$</small>'+esc(val.slice(1)):esc(val))+'</div><div class="k-d">'+esc(desc||"")+'</div></div>';
+}
+function sec(title,right){ return '<div class="sec-head"><h3>'+title+'</h3><div class="ln"></div><div class="r">'+(right||"")+'</div></div>'; }
+
+Views._openBids = async function(loadId,btn){
+  if(btn){ btn.disabled=true; btn.textContent="Loading…"; }
+  let bids=[]; try{ bids=asList(await API.get("/loads/"+loadId+"/bids/")); }catch(ex){ toast(ex.message,"bad"); }
+  const rows = bids.length
+    ? '<div class="rows">'+bids.map(b=>bidRow(b,{id:loadId},true)).join("")+'</div>'
+    : '<div class="empty" style="padding:30px"><div class="e-ic">◇</div><h4>No bids yet</h4><p>Drivers haven\'t bid on this load yet. Hang tight.</p></div>';
+  Modal.open('<div class="m-head"><h3>Bids on this load</h3><button class="x" onclick="Modal.close()">×</button></div>'+
+    '<div class="m-body">'+rows+'</div>');
+  if(btn){ btn.disabled=false; btn.textContent="View bids"; }
+};
+Views._cancelLoad = async function(loadId,btn){
+  if(!confirm("Cancel load #"+loadId+"? Drivers will no longer be able to bid on it.")) return;
+  if(btn){ btn.disabled=true; btn.textContent="Cancelling…"; }
+  try{ await API.patch("/loads/"+loadId+"/cancel/",{}); toast("Load #"+loadId+" cancelled.","ok"); Router.go(State.view); }
+  catch(ex){ toast(ex.message,"bad"); if(btn){ btn.disabled=false; btn.textContent="Cancel"; } }
+};
+
+function bidRow(b,load,inModal){
+  const drv=b.driver||{}; const name=drv.company_name||drv.username||("Driver #"+(b.driver_id||b.driver||"?"));
+  const st=String(b.status||"pending").toLowerCase();
+  const canAccept = st==="pending";
+  return '<div class="row"><div class="grow">'+
+    '<div class="row-t">'+esc(name)+(drv.rating_avg?' <span class="pill amber" style="vertical-align:middle">★ '+esc(drv.rating_avg)+'</span>':'')+'</div>'+
+    '<div class="row-s">ETA '+esc(b.eta_hours!=null?b.eta_hours+"h":"—")+(b.note?' · "'+esc(b.note)+'"':'')+
+      (b.vehicle&&b.vehicle.plate_number?' · <span class="mono">'+esc(b.vehicle.plate_number)+'</span>':'')+'</div></div>'+
+    '<div class="amt">'+money(b.price)+'<div>'+pill(b.status||"pending")+'</div></div>'+
+    '<div class="acts" style="width:210px"><button class="btn ghost sm" onclick="Messaging.startWith('+Number(uid(b.driver_detail||b.driver))+')">Message driver</button>'+
+    (canAccept?'<button class="btn sm" onclick="Bids.accept('+b.id+',this)">Accept</button>':'')+'</div>'+
+    '</div>';
+}
+function uid(x){ return x&&typeof x==="object" ? x.id : x; }
+function tripRow(t){
+  const load=t.load_detail||t.load||{}; const st=String(t.status||"").toLowerCase();
+  const pay=t.payment||{};
+  return '<div class="row"><div class="grow">'+
+    '<div class="row-t">'+esc(load.title||("Trip #"+t.id))+'</div>'+
+    '<div style="margin:8px 0 2px">'+routeLine(load.origin,load.destination,tripProgress(st),st==="completed"||st==="delivered")+'</div>'+
+    '<div class="row-s">'+(pay.status?'Escrow '+esc(titleCase(pay.status))+(pay.amount?' · '+'$'+esc(pay.amount):''):'')+'</div></div>'+
+    '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">'+pill(t.status)+
+      '<button class="btn sm ghost" onclick="Track.open('+t.id+')">Open</button>'+ 
+      tripMessageButtons(t)+'</div>'+
+    '</div>';
+}
+/* ---------------- Vehicles ---------------- */
+const TRUCK_TYPES = [["flatbed","Flatbed"],["tipper","Tipper"],["box","Box / Closed body"],["tanker","Tanker"],
+  ["refrigerated","Refrigerated"],["lowbed","Lowbed"],["curtain","Curtain-sider"]];
+const truckLabel = t => (TRUCK_TYPES.find(([k])=>k===t)||[t,titleCase(t||"Truck")])[1];
+
+const Vehicles = {
+  cache:{}, state:{ search:"", type:"", status:"all", page:1 }, _t:null,
+
+  async list(opts){
+    if(opts) Vehicles.state={ search:"", type:"", status:"all", page:1, ...opts };
+    const st=Vehicles.state;
+    UI.page("Vehicles","Every truck registered on the platform, and who it belongs to",
+      '<button class="btn" onclick="Vehicles.form()">+ Add vehicle</button>');
+    UI.content(
+      '<div class="toolbar">'+
+        '<div class="search"><span class="ic">⌕</span><input placeholder="Search plate, model, owner name or phone…" value="'+esc(st.search)+'" oninput="Vehicles.onSearch(this.value)"></div>'+
+        '<div class="field" style="margin:0"><select onchange="Vehicles.set(\'type\',this.value)">'+
+          '<option value="">All truck types</option>'+TRUCK_TYPES.map(([k,l])=>'<option value="'+k+'"'+(st.type===k?' selected':'')+'>'+l+'</option>').join("")+
+        '</select></div>'+
+        '<div class="seg">'+[["all","All"],["active","Active"],["inactive","Inactive"]].map(([k,l])=>
+          '<button class="'+(st.status===k?"on":"")+'" onclick="Vehicles.set(\'status\',\''+k+'\')">'+l+'</button>').join("")+'</div>'+
+      '</div><div id="veh-body">'+UI.skeletons(1)+'</div>');
+    await Vehicles.load();
+  },
+  onSearch(v){ clearTimeout(Vehicles._t); Vehicles._t=setTimeout(()=>{ Vehicles.state.search=v.trim(); Vehicles.state.page=1; Vehicles.load(); },250); },
+  set(k,v){ Vehicles.state[k]=v; Vehicles.state.page=1; if(k==="status") Vehicles.list(); else Vehicles.load(); },
+  go(page){ Vehicles.state.page=page; Vehicles.load(); },
+
+  async load(){
+    const st=Vehicles.state, body=document.getElementById("veh-body"); if(!body) return;
+    const q="?page="+st.page+(st.search?"&search="+encodeURIComponent(st.search):"")+(st.type?"&truck_type="+st.type:"")+
+      (st.status==="active"?"&is_active=true":st.status==="inactive"?"&is_active=false":"");
+    let d; try{ d=await API.get("/vehicles/"+q); }catch(ex){ body.innerHTML=Views.errorBox(ex); return; }
+    if(State.view!=="vehicles") return;
+    const list=asList(d), total=countOf(d);
+    list.forEach(v=>Vehicles.cache[v.id]=v);
+    if(!list.length){
+      const filtered=st.search||st.type||st.status!=="all";
+      body.innerHTML = filtered
+        ? Views.emptyBox("⌕","No matches","No vehicles match this search or filter.",'<button class="btn ghost sm" onclick="Vehicles.list({})">Clear filters</button>')
+        : Views.emptyBox("🛻","No vehicles yet","Drivers add trucks in the mobile app, or you can register one for a driver here.",
+            '<button class="btn" onclick="Vehicles.form()">+ Add vehicle</button>');
+      return;
+    }
+    const rows=list.map(v=>{
+      const o=v.owner_detail||{}, img=safeUrl(v.image);
+      return '<tr onclick="Vehicles.form('+v.id+')">'+
+        '<td><div class="who">'+(img?'<img src="'+esc(img)+'" alt="" style="width:46px;height:34px;object-fit:cover;border-radius:7px;border:1px solid var(--line)">'
+                                    :'<div class="av driver" style="border-radius:8px">🛻</div>')+
+          '<div style="min-width:0"><div class="nm mono">'+esc(v.plate_number)+'</div><div class="sub">'+esc(v.make_model||"Model not set")+(v.year?" · "+esc(v.year):"")+'</div></div></div></td>'+
+        '<td>'+esc(truckLabel(v.truck_type))+'<div class="sub">'+esc(v.capacity_tonnes)+' t capacity</div></td>'+
+        '<td>'+(o.id?'<a href="#" onclick="event.preventDefault();event.stopPropagation();People.detail('+o.id+')">'+esc(personName(o))+'</a>'+
+          '<div class="sub">'+esc(o.phone||("@"+o.username))+'</div>':'—')+'</td>'+
+        '<td>'+(v.is_active!==false?'<span class="pill green"><span class="pd"></span>Active</span>':'<span class="pill grey">Inactive</span>')+'</td>'+
+        '<td>'+esc(fmtDate(v.created_at))+'</td>'+
+        '<td><div class="acts">'+
+          (v.is_active!==false
+            ? '<button class="btn danger tiny" onclick="event.stopPropagation();Vehicles.toggle('+v.id+',false,this)">Deactivate</button>'
+            : '<button class="btn ghost tiny" onclick="event.stopPropagation();Vehicles.toggle('+v.id+',true,this)">Activate</button>')+
+          '<button class="btn ghost tiny" onclick="event.stopPropagation();Vehicles.form('+v.id+')">Edit</button>'+
+        '</div></td></tr>';
+    }).join("");
+    const from=(st.page-1)*20+1, to=from+list.length-1;
+    body.innerHTML='<div class="tbl-wrap"><table class="tbl"><thead><tr>'+
+        '<th>Vehicle</th><th>Type</th><th>Owner</th><th>Status</th><th>Added</th><th></th>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="pager"><span>Showing '+from+'–'+to+' of '+total+'</span><div class="r">'+
+        '<button class="btn ghost sm" '+(d.previous?'':'disabled')+' onclick="Vehicles.go('+(st.page-1)+')">← Previous</button>'+
+        '<button class="btn ghost sm" '+(d.next?'':'disabled')+' onclick="Vehicles.go('+(st.page+1)+')">Next →</button>'+
+      '</div></div>';
+  },
+
+  async toggle(id,on,btn){
+    if(!on && !confirm("Deactivate this vehicle? The driver can no longer use it on bids.")) return;
+    if(btn) btn.disabled=true;
+    try{ await API.patch("/vehicles/"+id+"/",{is_active:on}); toast("Vehicle "+(on?"activated":"deactivated")+".","ok"); Vehicles.load(); }
+    catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; }
+  },
+
+  // Add / edit. ownerId pre-selects the owner (from a driver's details).
+  async form(id, ownerId){
+    const v=id?(Vehicles.cache[id]||{}):{}, edit=!!id;
+    let owners=[];
+    try{ owners=asList(await API.get("/admin/users/?page_size=200&is_active=true&role=driver,fleet_owner")); }catch(_){}
+    const cur=v.owner_detail; if(cur&&!owners.some(o=>o.id===cur.id)) owners.unshift(cur);
+    const sel=ownerId||v.owner;
+    const val=k=>esc(v[k]==null?"":v[k]);
+    Modal.open(
+      '<div class="m-head"><h3>'+(edit?"Edit vehicle "+esc(v.plate_number):"Add vehicle")+'</h3><button class="x" onclick="Modal.close()">×</button></div>'+
+      '<form class="m-body" id="veh-form" onsubmit="return Vehicles.save(event,'+(id||0)+')">'+
+        '<div class="field"><label>Owner (driver or fleet owner)</label><select name="owner" required>'+
+          '<option value="">Choose…</option>'+owners.map(o=>'<option value="'+o.id+'"'+(o.id===sel?' selected':'')+'>'+
+            esc(personName(o))+' · '+esc(o.phone||("@"+o.username))+'</option>').join("")+'</select></div>'+
+        '<div class="grid2">'+
+          '<div class="field"><label>Plate number</label><input name="plate_number" required value="'+val("plate_number")+'" placeholder="AEB 1234" style="text-transform:uppercase"></div>'+
+          '<div class="field"><label>Truck type</label><select name="truck_type" required>'+
+            TRUCK_TYPES.map(([k,l])=>'<option value="'+k+'"'+(v.truck_type===k?' selected':'')+'>'+l+'</option>').join("")+'</select></div>'+
+        '</div><div class="grid2">'+
+          '<div class="field"><label>Capacity (tonnes)</label><input name="capacity_tonnes" type="number" step="0.01" min="0" required value="'+val("capacity_tonnes")+'"></div>'+
+          '<div class="field"><label>Year <span style="color:var(--faint)">(optional)</span></label><input name="year" type="number" min="1950" max="2100" value="'+val("year")+'"></div>'+
+        '</div>'+
+        '<div class="field"><label>Make and model <span style="color:var(--faint)">(optional)</span></label><input name="make_model" value="'+val("make_model")+'" placeholder="e.g. Scania R450"></div>'+
+        '<div class="field"><label>Photo <span style="color:var(--faint)">(optional)</span></label><input name="image" type="file" accept="image/*">'+
+          (v.image?'<div class="hint">Already has a photo. Choose a file only to replace it.</div>':'')+'</div>'+
+        '<label class="check"><input type="checkbox" name="is_active"'+(v.is_active===false?'':' checked')+'> Active: the driver can use this truck on bids</label>'+
+        '<div class="err" id="veh-err"></div>'+
+        '<div class="m-foot" style="padding:6px 0 0"><button type="button" class="btn ghost" onclick="Modal.close()">Cancel</button>'+
+          '<button class="btn" id="veh-save">'+(edit?"Save changes":"Add vehicle")+'</button></div>'+
+      '</form>');
+    if(!owners.length) document.getElementById("veh-err").textContent="There are no active drivers yet. Add a driver first.";
+  },
+  async save(e,id){
+    e.preventDefault();
+    const form=e.target, err=document.getElementById("veh-err"), btn=document.getElementById("veh-save");
+    err.textContent=""; btn.disabled=true;
+    const fd=new FormData();
+    form.querySelectorAll("[name]").forEach(el=>{
+      if(el.type==="file"){ if(el.files[0]) fd.append(el.name,el.files[0]); return; }
+      if(el.type==="checkbox"){ fd.append(el.name,el.checked?"true":"false"); return; }
+      const val=el.value.trim();
+      if(val||id) fd.append(el.name, el.name==="plate_number"?val.toUpperCase():val);
+    });
+    try{
+      const v=id ? await API.patch("/vehicles/"+id+"/",fd,{isForm:true}) : await API.post("/vehicles/",fd,{isForm:true});
+      Vehicles.cache[v.id]=v;
+      toast((id?"Saved ":"Added ")+v.plate_number+".","ok");
+      Modal.close();
+      if(State.view==="vehicles") Vehicles.load();
+    }catch(ex){ err.textContent=ex.message; btn.disabled=false; }
+    return false;
+  },
+};
+
+/* ---------------- Payments / escrow ---------------- */
+const PAY_METHODS=[["ecocash","EcoCash"],["onemoney","OneMoney"],["card","Card"],["cash","Cash"]];
+const Payments = {
+  state:{ search:"", status:"", method:"", page:1 }, _t:null,
+  async list(opts){
+    if(opts) Payments.state={ search:"", status:"", method:"", page:1, ...opts };
+    const st=Payments.state;
+    UI.page("Payments","Escrow for every trip: money held, paid out to drivers, and refunded to shippers");
+    UI.content('<div class="kpis" id="pay-kpis">'+UI.skeletons(1)+'</div>'+
+      '<div class="toolbar">'+
+        '<div class="search"><span class="ic">⌕</span><input placeholder="Search load, tracking code, driver, shipper, reference…" value="'+esc(st.search)+'" oninput="Payments.onSearch(this.value)"></div>'+
+        '<div class="seg">'+[["","All"],["escrow","In escrow"],["released","Released"],["refunded","Refunded"],["pending","Pending"]].map(([k,l])=>
+          '<button class="'+(st.status===k?"on":"")+'" onclick="Payments.set(\'status\',\''+k+'\')">'+l+'</button>').join("")+'</div>'+
+        '<div class="field" style="margin:0"><select onchange="Payments.set(\'method\',this.value)"><option value="">All methods</option>'+
+          PAY_METHODS.map(([k,l])=>'<option value="'+k+'"'+(st.method===k?' selected':'')+'>'+l+'</option>').join("")+'</select></div>'+
+      '</div><div id="pay-body">'+UI.skeletons(1)+'</div>');
+    Payments.summary();
+    await Payments.load();
+  },
+  onSearch(v){ clearTimeout(Payments._t); Payments._t=setTimeout(()=>{ Payments.state.search=v.trim(); Payments.state.page=1; Payments.load(); },250); },
+  set(k,v){ Payments.state[k]=v; Payments.state.page=1; if(k==="status") Payments.list(); else Payments.load(); },
+  go(pg){ Payments.state.page=pg; Payments.load(); },
+  async summary(){
+    let s; try{ s=await API.get("/admin/payments/summary/"); }catch(_){ return; }
+    const el=document.getElementById("pay-kpis"); if(!el) return;
+    const t=k=>"$"+Number(s[k].total).toLocaleString(undefined,{maximumFractionDigits:2});
+    el.innerHTML=
+      kpi("Held in escrow",t("escrow"),"⏳",s.escrow.count+" payment"+(s.escrow.count===1?"":"s")+" waiting",true)+
+      kpi("Released to drivers",t("released"),"✓",s.released.count+" paid out")+
+      kpi("Refunded to shippers",t("refunded"),"↺",s.refunded.count+" refunded")+
+      kpi("Pending",t("pending"),"…",s.pending.count+" not yet funded");
+  },
+  async load(){
+    const st=Payments.state, body=document.getElementById("pay-body"); if(!body) return;
+    const q="?page="+st.page+(st.search?"&search="+encodeURIComponent(st.search):"")+(st.status?"&status="+st.status:"")+(st.method?"&method="+st.method:"");
+    let d; try{ d=await API.get("/admin/payments/"+q); }catch(ex){ body.innerHTML=Views.errorBox(ex); return; }
+    if(State.view!=="payments") return;
+    const list=asList(d), total=countOf(d);
+    if(!list.length){ body.innerHTML=Views.emptyBox("$","No payments here",
+      st.search||st.status||st.method?"Nothing matches this search or filter.":"A payment is created in escrow when a shipper accepts a bid."); return; }
+    const who=u=>u&&u.id?'<a href="#" onclick="event.preventDefault();event.stopPropagation();People.detail('+u.id+')">'+esc(personName(u))+'</a>':'—';
+    const rows=list.map(p=>'<tr onclick="Track.open('+Number(p.trip_id)+')">'+
+      '<td><div class="nm">'+esc(p.load_title||"Trip #"+p.trip_id)+'</div><div class="sub mono">'+esc(p.tracking_code||"")+'</div></td>'+
+      '<td>'+who(p.shipper)+'<div class="sub">→ '+who(p.driver)+'</div></td>'+
+      '<td>'+esc((PAY_METHODS.find(([k])=>k===p.method)||[0,titleCase(p.method)])[1])+(p.reference?'<div class="sub mono">'+esc(p.reference)+'</div>':'')+'</td>'+
+      '<td style="text-align:right">'+money(p.amount)+'</td>'+
+      '<td>'+pill(p.status)+'<div class="sub">Trip '+esc(titleCase(p.trip_status))+'</div></td>'+
+      '<td>'+esc(fmtDate(p.created_at))+'</td>'+
+      '<td><div class="acts">'+
+        (p.status==="escrow"?'<button class="btn tiny" onclick="event.stopPropagation();Payments.settle('+p.id+',\'release\',this)">Release</button>':'')+
+        (p.status==="escrow"||p.status==="pending"?'<button class="btn danger tiny" onclick="event.stopPropagation();Payments.settle('+p.id+',\'refund\',this)">Refund</button>':'')+
+      '</div></td></tr>').join("");
+    const from=(st.page-1)*20+1, to=from+list.length-1;
+    body.innerHTML='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Load</th><th>Shipper → Driver</th><th>Method</th><th style="text-align:right">Amount</th><th>Status</th><th>Created</th><th></th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table></div>'+
+      '<div class="pager"><span>Showing '+from+'–'+to+' of '+total+'</span><div class="r">'+
+        '<button class="btn ghost sm" '+(d.previous?'':'disabled')+' onclick="Payments.go('+(st.page-1)+')">← Previous</button>'+
+        '<button class="btn ghost sm" '+(d.next?'':'disabled')+' onclick="Payments.go('+(st.page+1)+')">Next →</button></div></div>';
+  },
+  async settle(id,act,btn){
+    const msg=act==="release"
+      ? "Release this payment to the driver? Use this when the delivery is done but the shipper hasn't confirmed. Both parties are notified."
+      : "Refund this payment to the shipper? Use this for a cancelled or disputed trip. Both parties are notified.";
+    if(!confirm(msg)) return;
+    if(btn) btn.disabled=true;
+    try{ await API.post("/admin/payments/"+id+"/"+act+"/",{}); toast("Payment "+(act==="release"?"released":"refunded")+".","ok"); Payments.summary(); Payments.load(); }
+    catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; }
+  },
+};
+
+/* ---------------- Live map ---------------- */
+const LiveMap = {
+  _map:null, _layer:null, _route:null, _timer:null, _fitted:false, _data:{drivers:[],trips:[]},
+  _trips:[], _tripCount:0, _scope:"active", _q:"", _qT:null, _sel:null, _selTrack:null,
+  async open(){
+    UI.page("Live map","Online drivers and trips. Pick a trip to see its route on the map.");
+    UI.content(
+      '<div class="live-legend"><span><i style="background:#1f9d6b"></i>Driver available</span>'+
+        '<span><i style="background:#f0a338"></i>Driver on a trip</span><span><i style="background:#2f7fd1"></i>Trip position</span>'+
+        '<span><i style="background:#0e9f8e;border-radius:2px"></i>Selected trip route</span>'+
+        '<span id="live-count" style="margin-left:auto"></span></div>'+
+      '<div class="live"><div id="live-map"></div>'+
+        '<div class="live-side">'+
+          '<div class="live-search"><span aria-hidden="true">⌕</span>'+
+            '<input id="live-q" placeholder="Search trips: load, city, driver, shipper, #id" autocomplete="off" oninput="LiveMap.onSearch(this.value)">'+
+          '</div>'+
+          '<div class="seg live-seg" id="live-scope">'+
+            '<button data-s="active" class="on" onclick="LiveMap.setScope(\'active\')">Active</button>'+
+            '<button data-s="all" onclick="LiveMap.setScope(\'all\')">All trips</button></div>'+
+          '<div id="live-sel"></div>'+
+          '<div class="live-scroll" id="live-side"><div class="hint">Loading…</div></div>'+
+        '</div></div>');
+    LiveMap._fitted=false; LiveMap._sel=null; LiveMap._selTrack=null; LiveMap._q=""; LiveMap._scope="active";
+    LiveMap._init();
+    await Promise.all([LiveMap.refresh(), LiveMap.loadTrips()]);
+    clearInterval(LiveMap._timer);
+    LiveMap._timer=setInterval(()=>{
+      if(State.view!=="live"||!document.getElementById("live-map")){ clearInterval(LiveMap._timer); return; }
+      LiveMap.refresh(); LiveMap.loadTrips(); if(LiveMap._sel) LiveMap.loadTrack(false);
+    },8000);
+  },
+  _init(){
+    const el=document.getElementById("live-map");
+    if(typeof L==="undefined"){ el.innerHTML='<div class="hint" style="padding:20px">Map unavailable offline. The list on the right still updates.</div>'; LiveMap._map=null; return; }
+    LiveMap._map=L.map(el).setView([-19.0,29.8],6);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,referrerPolicy:"strict-origin-when-cross-origin",
+      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(LiveMap._map);
+    LiveMap._layer=L.layerGroup().addTo(LiveMap._map);
+    LiveMap._route=L.layerGroup().addTo(LiveMap._map);
+  },
+  _dot(color){ return L.divIcon({className:"",html:'<div class="live-dot" style="background:'+color+'"></div>',iconSize:[16,16],iconAnchor:[8,8]}); },
+  _pin(letter,color){ return L.divIcon({className:"",html:'<div class="live-pin" style="background:'+color+'">'+letter+'</div>',iconSize:[26,26],iconAnchor:[13,13]}); },
+  _truck(){ return L.divIcon({className:"",html:'<div class="live-truck">🚚</div>',iconSize:[34,34],iconAnchor:[17,17]}); },
+
+  // ---- live drivers + active trip dots ----
+  async refresh(){
+    let d; try{ d=await API.get("/admin/live/"); }catch(ex){ const s=document.getElementById("live-side"); if(s) s.innerHTML=Views.errorBox(ex); return; }
+    if(!document.getElementById("live-side")) return;
+    LiveMap._data=d;
+    const cnt=document.getElementById("live-count");
+    if(cnt) cnt.textContent=d.drivers.length+" driver"+(d.drivers.length===1?"":"s")+" online · "+d.trips.length+" active trip"+(d.trips.length===1?"":"s");
+    if(LiveMap._map){
+      LiveMap._layer.clearLayers();
+      const pts=[];
+      d.trips.forEach(t=>{
+        if(t.lat==null||t.lng==null||t.id===LiveMap._sel) return;
+        pts.push([t.lat,t.lng]);
+        L.marker([t.lat,t.lng],{icon:LiveMap._dot("#2f7fd1")}).addTo(LiveMap._layer)
+          .bindTooltip(esc(t.title)).on("click",()=>LiveMap.select(t.id));
+      });
+      d.drivers.forEach(r=>{
+        pts.push([r.lat,r.lng]);
+        L.marker([r.lat,r.lng],{icon:LiveMap._dot(r.trip_id?"#f0a338":"#1f9d6b")}).addTo(LiveMap._layer)
+          .bindPopup('<b>'+esc(r.name)+'</b><br>'+esc(r.phone||"")+'<br>'+(r.trip_id?'On trip #'+r.trip_id:'Available')+
+            ' · seen '+esc(timeAgo(r.updated_at))+'<br><a href="#" onclick="event.preventDefault();Messaging.startWith('+r.id+')">Message</a> · '+
+            '<a href="#" onclick="event.preventDefault();People.detail('+r.id+')">Details</a>'+
+            (r.trip_id?' · <a href="#" onclick="event.preventDefault();LiveMap.select('+r.trip_id+')">Show trip</a>':''));
+      });
+      if(pts.length && !LiveMap._fitted && !LiveMap._sel){ LiveMap._fitted=true; try{ LiveMap._map.fitBounds(L.latLngBounds(pts).pad(.25),{maxZoom:12}); }catch(_){} }
+    }
+    LiveMap.paint();
+  },
+
+  // ---- searchable trip list ----
+  onSearch(v){ clearTimeout(LiveMap._qT); LiveMap._qT=setTimeout(()=>{ LiveMap._q=v.trim(); LiveMap.loadTrips(); },250); },
+  setScope(s){
+    LiveMap._scope=s;
+    document.querySelectorAll("#live-scope button").forEach(b=>b.classList.toggle("on",b.dataset.s===s));
+    LiveMap.loadTrips();
+  },
+  async loadTrips(){
+    const want=LiveMap._scope+"|"+LiveMap._q;
+    let r; try{ r=await API.get("/admin/trips/?scope="+LiveMap._scope+"&search="+encodeURIComponent(LiveMap._q)); }
+    catch(ex){ const s=document.getElementById("live-side"); if(s) s.innerHTML=Views.errorBox(ex); return; }
+    if(want!==LiveMap._scope+"|"+LiveMap._q) return;     // a newer search is already on its way
+    LiveMap._trips=r.results; LiveMap._tripCount=r.count;
+    LiveMap.paint(); LiveMap.paintSel();
+  },
+  paint(){
+    const side=document.getElementById("live-side"); if(!side) return;
+    const trips=LiveMap._trips, d=LiveMap._data;
+    const label=LiveMap._scope==="active"?"Active trips":"All trips";
+    const head='<div class="form-sec" style="margin:0">'+label+' <span class="muted">· '+LiveMap._tripCount+
+      (LiveMap._tripCount>trips.length?' (showing '+trips.length+')':'')+'</span></div>';
+    const items=trips.map(t=>{
+      const noPos=t.lat==null&&t.origin_lat==null&&t.dest_lat==null;
+      return '<div class="live-item'+(t.id===LiveMap._sel?' on':'')+'" onclick="LiveMap.select('+t.id+')">'+
+        '<div class="row-t"><span class="ell">'+esc(t.title)+'</span>'+pill(t.status)+'</div>'+
+        '<div class="row-s">'+esc(t.origin||"?")+' → '+esc(t.destination||"?")+'</div>'+
+        '<div class="row-s">#'+t.id+' · '+esc(t.driver.name)+(t.last_ping?' · ping '+esc(timeAgo(t.last_ping)):'')+
+        (noPos?' · <i>no location</i>':'')+'</div></div>';
+    }).join("");
+    const empty=LiveMap._q?'No trips match “'+esc(LiveMap._q)+'”.':(LiveMap._scope==="active"?'No trips in progress. Switch to “All trips” to see past ones.':'No trips yet.');
+    const q=LiveMap._q.toLowerCase();
+    const drv=(d.drivers||[]).filter(r=>!q||(r.name+" "+(r.phone||"")).toLowerCase().includes(q));
+    const drvItems=drv.map(r=>'<div class="live-item" onclick="LiveMap.focus('+r.lat+','+r.lng+')">'+
+      '<div class="row-t"><span class="ell">'+esc(r.name)+'</span>'+(r.trip_id?'<span class="pill amber">On trip</span>':'<span class="pill green">Available</span>')+'</div>'+
+      '<div class="row-s">'+esc(r.phone||"")+' · seen '+esc(timeAgo(r.updated_at))+'</div></div>').join("");
+    side.innerHTML=head+(items||'<div class="hint">'+empty+'</div>')+
+      '<div class="form-sec" style="margin:10px 0 0">Online drivers</div>'+
+      (drvItems||'<div class="hint">'+(q&&(d.drivers||[]).length?'No online drivers match.':'No drivers online right now. Drivers appear here while the app is open and they are online.')+'</div>');
+  },
+
+  // ---- selected trip: route on the map ----
+  _find(id){ return LiveMap._trips.find(t=>t.id===id)||(LiveMap._data.trips||[]).find(t=>t.id===id)||LiveMap._selRow||null; },
+  async select(id){
+    if(LiveMap._sel===id) return LiveMap.clear();
+    LiveMap._selRow=LiveMap._trips.find(t=>t.id===id)||(LiveMap._data.trips||[]).find(t=>t.id===id)||null;
+    LiveMap._sel=id; LiveMap._selTrack=null;
+    LiveMap.paint(); LiveMap.paintSel();
+    await LiveMap.loadTrack(true);
+  },
+  clear(){
+    LiveMap._sel=null; LiveMap._selTrack=null; LiveMap._selRow=null;
+    if(LiveMap._route) LiveMap._route.clearLayers();
+    LiveMap.paint(); LiveMap.paintSel(); LiveMap.refresh();
+  },
+  async loadTrack(fit){
+    const id=LiveMap._sel; if(!id) return;
+    let tr=null; try{ tr=await API.get("/trips/"+id+"/track/"); }catch(_){}
+    if(LiveMap._sel!==id) return;
+    LiveMap._selTrack=tr;
+    LiveMap.drawRoute(fit); LiveMap.paintSel();
+  },
+  drawRoute(fit){
+    const t=LiveMap._find(LiveMap._sel), tr=LiveMap._selTrack;
+    if(!LiveMap._map||!t) return;
+    LiveMap._route.clearLayers();
+    const pts=[];
+    const O=t.origin_lat!=null?[t.origin_lat,t.origin_lng]:null, D=t.dest_lat!=null?[t.dest_lat,t.dest_lng]:null;
+    const hist=((tr&&tr.history)||[]).map(p=>[Number(p.lat),Number(p.lng)]);
+    const cur=tr&&tr.current?[tr.current.lat,tr.current.lng]:(t.lat!=null?[t.lat,t.lng]:null);
+    if(O&&D) L.polyline([O,D],{color:"#5b6b70",weight:2,dashArray:"6 7",opacity:.7}).addTo(LiveMap._route);
+    if(hist.length>1) L.polyline(hist,{color:"#0e9f8e",weight:5,opacity:.9}).addTo(LiveMap._route);
+    if(O){ pts.push(O); L.marker(O,{icon:LiveMap._pin("A","#1f9d6b")}).bindTooltip("Pickup: "+esc(t.origin||"")).addTo(LiveMap._route); }
+    if(D){ pts.push(D); L.marker(D,{icon:LiveMap._pin("B","#d64545")}).bindTooltip("Drop-off: "+esc(t.destination||"")).addTo(LiveMap._route); }
+    hist.forEach(p=>pts.push(p));
+    if(cur){ pts.push(cur); L.marker(cur,{icon:LiveMap._truck(),zIndexOffset:1000}).bindTooltip(esc(t.driver.name)+" · "+esc(titleCase(t.status))).addTo(LiveMap._route); }
+    if(fit&&pts.length){
+      try{ pts.length===1?LiveMap._map.setView(pts[0],13):LiveMap._map.fitBounds(L.latLngBounds(pts).pad(.2),{maxZoom:14}); }catch(_){}
+    }
+    if(fit) LiveMap.refresh();   // hides the selected trip's plain dot under its truck
+  },
+  paintSel(){
+    const box=document.getElementById("live-sel"); if(!box) return;
+    const t=LiveMap._sel?LiveMap._find(LiveMap._sel):null;
+    if(!t){ box.innerHTML=""; return; }
+    const tr=LiveMap._selTrack, pings=(tr&&tr.history)?tr.history.length:0;
+    const hasMap=t.lat!=null||t.origin_lat!=null||t.dest_lat!=null||pings;
+    box.innerHTML='<div class="live-card">'+
+      '<div class="row-t"><span class="ell">'+esc(t.title)+'</span><button class="btn ghost sm" onclick="LiveMap.clear()" title="Close">✕</button></div>'+
+      '<div style="margin:2px 0 8px">'+pill(t.status)+' <span class="muted" style="font-size:12px">#'+t.id+(t.tracking_code?' · '+esc(t.tracking_code):'')+'</span></div>'+
+      '<div class="live-kv"><span>From</span><b>'+esc(t.origin||"—")+'</b></div>'+
+      '<div class="live-kv"><span>To</span><b>'+esc(t.destination||"—")+'</b></div>'+
+      '<div class="live-kv"><span>Driver</span><b>'+esc(t.driver.name)+(t.driver.phone?' · '+esc(t.driver.phone):'')+'</b></div>'+
+      '<div class="live-kv"><span>Shipper</span><b>'+esc(t.shipper.name)+'</b></div>'+
+      '<div class="live-kv"><span>Tracking</span><b>'+(tr?pings+' GPS point'+(pings===1?'':'s')+(t.last_ping?' · last '+esc(timeAgo(t.last_ping)):''):'loading…')+'</b></div>'+
+      (hasMap?'':'<div class="hint" style="margin-top:6px">This trip has no map location yet. It appears once the driver starts sharing GPS.</div>')+
+      '<div class="live-acts">'+
+        '<button class="btn sm" onclick="Track.open('+t.id+')">Full tracking</button>'+
+        '<button class="btn ghost sm" onclick="Messaging.startWith('+t.driver.id+')">Message driver</button>'+
+        '<button class="btn ghost sm" onclick="Messaging.startWith('+t.shipper.id+')">Message shipper</button>'+
+      '</div></div>';
+  },
+  focus(lat,lng){ if(LiveMap._map&&lat!=null&&lng!=null) LiveMap._map.setView([lat,lng],13); },
+};
+
+/* ---------------- Announcements ---------------- */
+const AUDIENCES=[["drivers","All drivers"],["shippers","All shippers"],["everyone","Everyone"]];
+const Announce = {
+  _aud:"drivers",
+  async open(){
+    UI.page("Announcements","Send a message to a whole group. It pops up on their phones, marked Important, and stays pinned in their TruckRequest Support chat.");
+    UI.content(
+      '<div class="grid2" style="align-items:start;gap:20px">'+
+        '<div class="card" style="padding:18px">'+
+          '<div class="form-sec" style="margin-top:0">New announcement</div>'+
+          '<div class="field"><label>Send to</label><div class="seg" id="ann-aud">'+AUDIENCES.map(([k,l])=>
+            '<button type="button" class="'+(Announce._aud===k?"on":"")+'" onclick="Announce.aud(\''+k+'\')">'+l+'</button>').join("")+'</div></div>'+
+          '<div class="field"><label>Title</label><input id="ann-title" maxlength="120" placeholder="e.g. Beitbridge border delays" oninput="Announce.preview()"></div>'+
+          '<div class="field"><label>Message</label><textarea id="ann-msg" rows="5" maxlength="1000" placeholder="What do they need to know?" oninput="Announce.preview()"></textarea>'+
+            '<div class="hint" id="ann-count">0/1000</div></div>'+
+          '<div class="form-sec">Preview on their phone</div><div class="phone-prev"><div class="ic">!</div><div style="min-width:0">'+
+            '<div class="row-t" id="ann-pt">⚠ Your title</div><div class="row-s" id="ann-pm" style="white-space:pre-wrap">Your message</div></div></div>'+
+          '<div class="err" id="ann-err" style="margin-top:10px"></div>'+
+          '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" id="ann-send" onclick="Announce.send()">📣 Send announcement</button></div>'+
+        '</div>'+
+        '<div><div class="form-sec" style="margin-top:0">Sent</div><div id="ann-list">'+UI.skeletons(1)+'</div></div>'+
+      '</div>');
+    Announce.history();
+  },
+  aud(k){ Announce._aud=k; document.querySelectorAll("#ann-aud button").forEach((b,i)=>b.classList.toggle("on",AUDIENCES[i][0]===k)); },
+  preview(){
+    const t=document.getElementById("ann-title").value.trim(), m=document.getElementById("ann-msg").value;
+    document.getElementById("ann-pt").textContent="⚠ "+(t||"Your title");
+    document.getElementById("ann-pm").textContent=m.trim()||"Your message";
+    document.getElementById("ann-count").textContent=m.length+"/1000";
+  },
+  async history(){
+    let d; try{ d=asList(await API.get("/admin/announcements/")); }catch(ex){ const el=document.getElementById("ann-list"); if(el) el.innerHTML=Views.errorBox(ex); return; }
+    const el=document.getElementById("ann-list"); if(!el) return;
+    el.innerHTML=d.length?'<div class="rows">'+d.map(a=>'<div class="row" style="align-items:flex-start"><div class="grow">'+
+      '<div class="row-t">'+esc(a.title)+'</div><div class="row-s" style="white-space:pre-wrap">'+esc(a.message)+'</div>'+
+      '<div class="row-s" style="margin-top:6px">'+esc((AUDIENCES.find(([k])=>k===a.audience)||[0,a.audience])[1])+' · reached '+a.recipients+' '+(a.recipients===1?"person":"people")+
+        ' · '+esc(fmtTime(a.created_at))+(a.sent_by?' · by '+esc(a.sent_by.username):'')+'</div></div></div>').join("")+'</div>'
+      :'<div class="hint">Nothing sent yet.</div>';
+  },
+  async send(){
+    const title=document.getElementById("ann-title").value.trim(), message=document.getElementById("ann-msg").value.trim();
+    const err=document.getElementById("ann-err"), btn=document.getElementById("ann-send"); err.textContent="";
+    if(!title||!message){ err.textContent="Enter a title and a message."; return; }
+    const who=(AUDIENCES.find(([k])=>k===Announce._aud)||[0,""])[1].toLowerCase();
+    if(!confirm("Send this to "+who+"? It goes out as a push notification right away and can't be recalled.")) return;
+    btn.disabled=true;
+    try{
+      const a=await API.post("/admin/announcements/",{title,message,audience:Announce._aud});
+      toast("Sent to "+a.recipients+" "+(a.recipients===1?"person":"people")+". It is also in their TruckRequest Support chat.","ok"); Views.refreshMessageCount();
+      document.getElementById("ann-title").value=""; document.getElementById("ann-msg").value=""; Announce.preview();
+      Announce.history();
+    }catch(ex){ err.textContent=ex.message; }
+    btn.disabled=false;
+  },
+};
+
+/* ---------------- Reviews ---------------- */
+function stars(n){ n=Number(n)||0; return '<span class="stars" title="'+n+' of 5">'+"★".repeat(n)+'<span class="off">'+"★".repeat(5-n)+'</span></span>'; }
+const Reviews = {
+  state:{ search:"", score:"", page:1 }, _t:null,
+  async list(opts){
+    if(opts) Reviews.state={ search:"", score:"", page:1, ...opts };
+    const st=Reviews.state;
+    UI.page("Reviews","Ratings drivers and shippers give each other after a trip. Remove abusive ones here.");
+    UI.content('<div class="toolbar">'+
+        '<div class="search"><span class="ic">⌕</span><input placeholder="Search comment, load or person…" value="'+esc(st.search)+'" oninput="Reviews.onSearch(this.value)"></div>'+
+        '<div class="seg">'+[["","All"],["5","5★"],["4","4★"],["3","3★"],["2","2★"],["1","1★"]].map(([k,l])=>
+          '<button class="'+(st.score===k?"on":"")+'" onclick="Reviews.set(\''+k+'\')">'+l+'</button>').join("")+'</div>'+
+      '</div><div id="rev-body">'+UI.skeletons(1)+'</div>');
+    await Reviews.load();
+  },
+  onSearch(v){ clearTimeout(Reviews._t); Reviews._t=setTimeout(()=>{ Reviews.state.search=v.trim(); Reviews.state.page=1; Reviews.load(); },250); },
+  set(score){ Reviews.state.score=score; Reviews.state.page=1; Reviews.list(); },
+  go(pg){ Reviews.state.page=pg; Reviews.load(); },
+  async load(){
+    const st=Reviews.state, body=document.getElementById("rev-body"); if(!body) return;
+    let d; try{ d=await API.get("/admin/ratings/?page="+st.page+(st.score?"&score="+st.score:"")+(st.search?"&search="+encodeURIComponent(st.search):"")); }
+    catch(ex){ body.innerHTML=Views.errorBox(ex); return; }
+    if(State.view!=="reviews") return;
+    const list=asList(d), total=countOf(d);
+    if(!list.length){ body.innerHTML=Views.emptyBox("★","No reviews here",st.search||st.score?"Nothing matches this filter.":"Reviews appear after trips are delivered."); return; }
+    const who=u=>u&&u.id?'<a href="#" onclick="event.preventDefault();People.detail('+u.id+')">'+esc(personName(u))+'</a>':'—';
+    const from=(st.page-1)*20+1, to=from+list.length-1;
+    body.innerHTML='<div class="rows">'+list.map(r=>'<div class="row" style="align-items:flex-start"><div class="grow">'+
+        '<div class="row-t">'+stars(r.score)+' <span style="font-weight:400;color:var(--muted);font-size:12.5px">'+esc(r.load_title||"")+'</span></div>'+
+        '<div style="margin:4px 0">'+(r.comment?'“'+esc(r.comment)+'”':'<i style="color:var(--faint)">No comment</i>')+'</div>'+
+        '<div class="row-s">'+who(r.rater)+' rated '+who(r.ratee)+' · '+esc(fmtDate(r.created_at))+'</div></div>'+
+        '<div class="acts"><button class="btn danger sm" onclick="Reviews.remove('+r.id+',this)">Remove</button></div></div>').join("")+'</div>'+
+      '<div class="pager"><span>Showing '+from+'–'+to+' of '+total+'</span><div class="r">'+
+        '<button class="btn ghost sm" '+(d.previous?'':'disabled')+' onclick="Reviews.go('+(st.page-1)+')">← Previous</button>'+
+        '<button class="btn ghost sm" '+(d.next?'':'disabled')+' onclick="Reviews.go('+(st.page+1)+')">Next →</button></div></div>';
+  },
+  async remove(id,btn){
+    if(!confirm("Remove this review? The person's star rating is recalculated without it. This can't be undone.")) return;
+    btn.disabled=true;
+    try{ await API.del("/admin/ratings/"+id+"/"); toast("Review removed.","ok"); Reviews.load(); }
+    catch(ex){ toast(ex.message,"bad"); btn.disabled=false; }
+  },
+};
+
+/* ---------------- App settings ---------------- */
+const AppSettings = {
+  async open(){
+    UI.page("Settings","App-wide values the mobile app uses");
+    UI.content(UI.skeletons(1));
+    let c; try{ c=await API.get("/settings/"); }catch(ex){ return UI.content(Views.errorBox(ex)); }
+    UI.content('<div class="card" style="padding:18px;max-width:620px">'+
+      '<div class="form-sec" style="margin-top:0">Trip cost estimate</div>'+
+      '<p class="hint" style="margin-top:0">The app multiplies these to estimate fuel cost per trip for shippers and drivers.</p>'+
+      '<form onsubmit="return AppSettings.save(event)"><div class="grid2">'+
+        '<div class="field"><label>Diesel price (USD per litre)</label><input name="fuel_price_usd" type="number" step="0.01" min="0" max="999" required value="'+esc(c.fuel_price_usd)+'" oninput="AppSettings.calc()"></div>'+
+        '<div class="field"><label>Truck fuel use (litres per km)</label><input name="avg_fuel_consumption_l_km" type="number" step="0.01" min="0" max="999" required value="'+esc(c.avg_fuel_consumption_l_km)+'" oninput="AppSettings.calc()"></div>'+
+      '</div><div class="phone-prev" style="margin-bottom:12px"><div class="ic" style="background:var(--teal)">⛽</div><div><div class="row-t" id="set-calc"></div>'+
+        '<div class="row-s">Fuel for a 100 km trip with these values</div></div></div>'+
+      '<div class="err" id="set-err"></div>'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="hint" style="margin:0">Last changed '+esc(fmtTime(c.updated_at))+'</span>'+
+        '<button class="btn" id="set-save">Save settings</button></div></form></div>');
+    AppSettings.calc();
+  },
+  calc(){
+    const v=n=>Number((document.querySelector('[name="'+n+'"]')||{}).value)||0;
+    const el=document.getElementById("set-calc");
+    if(el) el.textContent="$"+(v("fuel_price_usd")*v("avg_fuel_consumption_l_km")*100).toFixed(2);
+  },
+  async save(e){
+    e.preventDefault();
+    const f=e.target, btn=document.getElementById("set-save"), err=document.getElementById("set-err"); err.textContent=""; btn.disabled=true;
+    try{
+      await API.patch("/settings/",{fuel_price_usd:f.fuel_price_usd.value,avg_fuel_consumption_l_km:f.avg_fuel_consumption_l_km.value});
+      toast("Settings saved. The app uses the new values from now on.","ok");
+      AppSettings.open();
+    }catch(ex){ err.textContent=ex.message; btn.disabled=false; }
+    return false;
+  },
+};
+
+/* ---------------- Bids ---------------- */
+const Bids = {
+  async accept(bidId,btn){
+    if(!confirm("Accept this bid? This creates a trip, opens escrow, and rejects the other bids.")) return;
+    btn.disabled=true; btn.textContent="Accepting…";
+    try{
+      const trip=await API.post("/bids/"+bidId+"/accept/");
+      toast("Bid accepted — trip #"+(trip.id||"")+" created, escrow opened.","ok");
+      Modal.close(); Router.go(State.view==="overview"?"overview":(State.view==="bids"?"bids":State.view));
+    }catch(ex){ toast(ex.message,"bad"); btn.disabled=false; btn.textContent="Accept"; }
+  }
+};
+
+/* ============================================================
+   People — admin management of driver / shipper / admin accounts
+   (backed by /api/admin/users/)
+============================================================ */
+const PEOPLE = {
+  drivers: { roles:"driver,fleet_owner", title:"Drivers", one:"driver", icon:"🚚", av:"driver",
+    sub:"Drivers and fleet owners who haul loads" },
+  shippers:{ roles:"shipper", title:"Shippers", one:"shipper", icon:"📦", av:"",
+    sub:"Businesses and people with goods to move" },
+  admins:  { roles:"admin", title:"Admins", one:"admin", icon:"🛡", av:"admin",
+    sub:"People who can sign in to this console" },
+};
+const STATUS_FILTERS = {
+  all:"", pending:"&is_active=true&is_verified=false", verified:"&is_active=true&is_verified=true",
+  active:"&is_active=true", suspended:"&is_active=false",
+};
+function countOf(d){ return d&&typeof d.count==="number" ? d.count : asList(d).length; }
+function safeUrl(u){ return /^(https?:)?\//.test(String(u||"")) ? String(u) : ""; }
+function personName(u){
+  const full=[u.first_name,u.last_name].filter(Boolean).join(" ");
+  return u.role==="shipper" ? (u.company_name||full||u.username) : (full||u.company_name||u.username);
+}
+function personStatus(u){
+  if(u.is_active===false) return '<span class="pill red"><span class="pd"></span>Suspended</span>';
+  if(u.role==="admin") return '<span class="pill green"><span class="pd"></span>Active</span>';
+  return u.is_verified ? '<span class="pill green"><span class="pd"></span>Verified</span>'
+                       : '<span class="pill amber"><span class="pd"></span>Pending</span>';
+}
+function avatar(u){ const k=u.role==="admin"?"admin":(u.role==="shipper"?"":"driver");
+  return '<div class="av '+k+'">'+esc(initials(personName(u)))+'</div>'; }
+function licenceState(u){
+  if(!u.license_expiry) return "";
+  const days=(new Date(u.license_expiry)-Date.now())/864e5;
+  if(days<0) return ' <span class="pill red">Expired</span>';
+  if(days<30) return ' <span class="pill amber">Expires soon</span>';
+  return "";
+}
+function quick(kind,icon,bg,title,sub){
+  return '<button onclick="People.form(\''+kind+'\')"><span class="q-ic" style="background:'+bg+'">'+icon+'</span>'+
+    '<span><div class="q-t">'+esc(title)+'</div><div class="q-s">'+esc(sub)+'</div></span></button>';
+}
+function attnList(users,kind,emptyMsg){
+  users.forEach(u=>People.cache[u.id]=u);
+  if(!users.length) return '<div class="hint" style="padding:6px 2px 0">'+esc(emptyMsg)+'</div>';
+  return '<div class="rows">'+users.map(u=>
+    '<div class="row" style="cursor:pointer" onclick="People.detail('+Number(u.id)+')"><div class="who grow">'+avatar(u)+
+      '<div style="min-width:0"><div class="nm">'+esc(personName(u))+'</div>'+
+      '<div class="row-s">'+esc(u.phone||u.email||u.username)+' · joined '+esc(timeAgo(u.created_at))+'</div></div></div>'+
+      '<button class="btn sm" onclick="event.stopPropagation();People.set('+Number(u.id)+',\'is_verified\',true,this)">Verify</button></div>'
+  ).join("")+'</div>';
+}
+
+const People = {
+  cache:{},
+  state:{ kind:null, search:"", status:"all", page:1 },
+  _t:null,
+
+  async list(kind,opts){
+    if(People.state.kind!==kind || opts) People.state={ kind, search:"", status:"all", page:1, ...(opts||{}) };
+    State.view=kind; UI.setActive(kind);
+    const cfg=PEOPLE[kind], st=People.state;
+    UI.page(cfg.title,cfg.sub,'<button class="btn" onclick="People.form(\''+kind+'\')">+ Add '+cfg.one+'</button>');
+    const filters = kind==="admins" ? [["all","All"],["active","Active"],["suspended","Suspended"]]
+      : [["all","All"],["pending","Pending verification"],["verified","Verified"],["suspended","Suspended"]];
+    UI.content(
+      '<div class="toolbar">'+
+        '<div class="search"><span class="ic">⌕</span><input id="ppl-q" placeholder="Search name, phone, email'+
+          (kind==="drivers"?", licence":kind==="shippers"?", company":"")+'…" value="'+esc(st.search)+'" oninput="People.onSearch(this.value)"></div>'+
+        '<div class="seg">'+filters.map(([k,l])=>'<button class="'+(st.status===k?"on":"")+'" onclick="People.setStatus(\''+k+'\')">'+l+'</button>').join("")+'</div>'+
+      '</div><div id="ppl-body">'+UI.skeletons(1)+'</div>');
+    await People.load();
+  },
+  onSearch(v){ clearTimeout(People._t); People._t=setTimeout(()=>{ People.state.search=v.trim(); People.state.page=1; People.load(); },250); },
+  setStatus(k){ People.state.status=k; People.state.page=1; People.list(People.state.kind); },
+  go(page){ People.state.page=page; People.load(); },
+
+  async load(){
+    const st=People.state, cfg=PEOPLE[st.kind], body=document.getElementById("ppl-body");
+    if(!body) return;
+    let d;
+    try{
+      d=await API.get("/admin/users/?page_size=25&page="+st.page+"&role="+cfg.roles+
+        (STATUS_FILTERS[st.status]||"")+(st.search?"&search="+encodeURIComponent(st.search):""));
+    }catch(ex){ body.innerHTML=Views.errorBox(ex); return; }
+    if(State.view!==st.kind) return;               // user navigated away mid-request
+    const users=asList(d), total=countOf(d);
+    users.forEach(u=>People.cache[u.id]=u);
+    if(!users.length){
+      body.innerHTML = (st.search||st.status!=="all")
+        ? Views.emptyBox("⌕","No matches","Nothing matches this search or filter.",
+            '<button class="btn ghost sm" onclick="People.list(\''+st.kind+'\',{})">Clear filters</button>')
+        : Views.emptyBox(cfg.icon,"No "+cfg.title.toLowerCase()+" yet",
+            "Create the first "+cfg.one+" account, or wait for sign-ups from the mobile app.",
+            '<button class="btn" onclick="People.form(\''+st.kind+'\')">+ Add '+cfg.one+'</button>');
+      return;
+    }
+    const detailHead = st.kind==="drivers"?"Licence":st.kind==="shippers"?"Contact person":"Last sign in";
+    const rows=users.map(u=>{
+      let det="";
+      if(st.kind==="drivers") det = (u.license_number?'<span class="mono">'+esc(u.license_number)+'</span>':'<span class="sub">not provided</span>')+
+          licenceState(u)+(u.role==="fleet_owner"?'<div class="sub">Fleet owner</div>':'');
+      else if(st.kind==="shippers") det = esc([u.first_name,u.last_name].filter(Boolean).join(" ")||"—")+
+          (Number(u.rating_count)?'<div class="sub">★ '+esc(u.rating_avg)+' ('+esc(u.rating_count)+')</div>':'');
+      else det = u.last_login?esc(timeAgo(u.last_login)):'<span class="sub">never</span>';
+      const me = State.user && u.id===State.user.id;
+      const acts = (st.kind!=="admins"
+          ? (u.is_verified
+              ? '<button class="btn ghost tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_verified\',false,this)">Unverify</button>'
+              : '<button class="btn tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_verified\',true,this)">Verify</button>')
+          : '')+
+        (me?'':(u.is_active===false
+          ? '<button class="btn ghost tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_active\',true,this)">Reactivate</button>'
+          : '<button class="btn danger tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_active\',false,this)">Suspend</button>'))+
+        '<button class="btn ghost tiny" onclick="event.stopPropagation();People.form(\''+st.kind+'\','+u.id+')">Edit</button>';
+      return '<tr onclick="People.detail('+u.id+')">'+
+        '<td><div class="who">'+avatar(u)+'<div style="min-width:0"><div class="nm">'+esc(personName(u))+(me?' <span class="pill grey">You</span>':'')+'</div>'+
+          '<div class="sub mono">@'+esc(u.username)+'</div></div></div></td>'+
+        '<td>'+esc(u.phone||"—")+'<div class="sub">'+esc(u.email||"no email")+'</div></td>'+
+        '<td>'+det+'</td>'+
+        '<td>'+personStatus(u)+'</td>'+
+        '<td>'+esc(fmtDate(u.created_at))+'</td>'+
+        '<td><div class="acts">'+acts+'</div></td></tr>';
+    }).join("");
+    const from=(st.page-1)*25+1, to=from+users.length-1;
+    body.innerHTML='<div class="tbl-wrap"><table class="tbl"><thead><tr>'+
+        '<th>'+esc(PEOPLE[st.kind].one)+'</th><th>Contact</th><th>'+detailHead+'</th><th>Status</th><th>Joined</th><th></th>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="pager"><span>Showing '+from+'–'+to+' of '+total+'</span><div class="r">'+
+        '<button class="btn ghost sm" '+(d.previous?'':'disabled')+' onclick="People.go('+(st.page-1)+')">← Previous</button>'+
+        '<button class="btn ghost sm" '+(d.next?'':'disabled')+' onclick="People.go('+(st.page+1)+')">Next →</button>'+
+      '</div></div>';
+  },
+
+  async set(id,field,value,btn){
+    const u=People.cache[id]||{}, nm=personName(u)||("#"+id);
+    if(field==="is_active" && value===false &&
+       !confirm("Suspend "+nm+"? They won't be able to sign in until you reactivate them. Their loads and trips are kept."))
+      return;
+    if(btn) btn.disabled=true;
+    try{
+      const upd=await API.patch("/admin/users/"+id+"/",{[field]:value});
+      People.cache[id]=upd;
+      toast(nm+" "+(field==="is_verified"?(value?"verified":"marked unverified"):(value?"reactivated":"suspended"))+".","ok");
+      Views.refreshPendingCounts();
+      if(People._modalOpen()) People.detail(id,true);
+      if(PEOPLE[State.view]) People.load(); else if(State.view==="overview") Views.overview();
+    }catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; }
+  },
+
+  _modalOpen(){ return document.getElementById("modal-scrim").classList.contains("show"); },
+
+  // refreshOnly: re-render an already-open detail view; skip if the admin closed it meanwhile.
+  async detail(id,refreshOnly){
+    let u=People.cache[id];
+    try{ u=await API.get("/admin/users/"+id+"/"); People.cache[id]=u; }catch(ex){ if(!u) return toast(ex.message,"bad"); }
+    if(refreshOnly && !People._modalOpen()) return;
+    const kind = u.role==="admin"?"admins":u.role==="shipper"?"shippers":"drivers";
+    const me = State.user && u.id===State.user.id;
+    const f=(l,v)=>tm(l,v==null||v===""?"—":v);
+    let grid = f("Username","@"+u.username)+f("Role",titleCase(u.role))+f("Phone",u.phone)+f("Email",u.email)+
+      f("First name",u.first_name)+f("Last name",u.last_name);
+    if(kind!=="admins") grid += f("Company",u.company_name)+f("Rating",Number(u.rating_count)?"★ "+u.rating_avg+" ("+u.rating_count+")":"No ratings");
+    if(kind==="drivers") grid += f("National ID",u.national_id_number)+f("Licence number",u.license_number)+f("Licence expiry",u.license_expiry?fmtDate(u.license_expiry):"");
+    grid += f("Email confirmed",u.is_email_verified?"Yes":"No")+f("Joined",fmtDate(u.created_at))+
+      f("Last sign in",u.last_login?fmtTime(u.last_login):"Never")+(u.verified_at?f("Verified on",fmtDate(u.verified_at)):"");
+    const doc=(src,cap)=>{ const s=safeUrl(src);
+      return s ? '<a class="doc" href="'+esc(s)+'" target="_blank" rel="noopener"><img src="'+esc(s)+'" alt="'+esc(cap)+'"><div class="cap">'+esc(cap)+' ↗</div></a>'
+               : '<div class="doc none">'+esc(cap)+' not uploaded</div>'; };
+    const docs = kind==="drivers"
+      ? '<div class="form-sec">Verification documents</div><div class="docs">'+doc(u.national_id_image,"National ID")+doc(u.license_image,"Driver's licence")+'</div>' : '';
+    const acts =
+      (kind!=="admins" ? (u.is_verified
+        ? '<button class="btn ghost" onclick="People.set('+u.id+',\'is_verified\',false,this)">Unverify</button>'
+        : '<button class="btn" onclick="People.set('+u.id+',\'is_verified\',true,this)">✓ Verify '+PEOPLE[kind].one+'</button>') : '')+
+      (me?'':(u.is_active===false
+        ? '<button class="btn ghost" onclick="People.set('+u.id+',\'is_active\',true,this)">Reactivate</button>'
+        : '<button class="btn danger" onclick="People.set('+u.id+',\'is_active\',false,this)">Suspend</button>'))+
+      '<button class="btn ghost" onclick="People.form(\''+kind+'\','+u.id+')">Edit details</button>'+
+      (kind!=="admins"?'<button class="btn" onclick="Messaging.startWith('+u.id+')">✉ Send message</button>':'');
+    Modal.open(
+      '<div class="m-head"><div class="who">'+avatar(u)+'<div><h3>'+esc(personName(u))+'</h3>'+
+        '<div style="margin-top:4px">'+personStatus(u)+'</div></div></div>'+
+        '<button class="x" onclick="Modal.close()">×</button></div>'+
+      '<div class="m-body"><div class="detail">'+grid+'</div>'+docs+
+        (kind==="drivers"?'<div class="form-sec">Vehicles</div><div id="person-veh" class="hint">Loading…</div>':'')+'</div>'+
+      '<div class="m-foot" style="flex-wrap:wrap">'+acts+'</div>');
+    Modal._wide(true);
+    if(kind==="drivers") People._vehicles(u.id);
+  },
+  async _vehicles(ownerId){
+    let list=[]; try{ list=asList(await API.get("/vehicles/?owner="+ownerId)); }catch(_){}
+    const el=document.getElementById("person-veh"); if(!el) return;
+    list.forEach(v=>Vehicles.cache[v.id]=v);
+    el.innerHTML=(list.length
+      ? '<div class="rows">'+list.map(v=>'<div class="row" style="cursor:pointer;padding:10px 14px" onclick="Vehicles.form('+v.id+')">'+
+          '<div class="grow"><div class="row-t mono">'+esc(v.plate_number)+'</div>'+
+          '<div class="row-s">'+esc(truckLabel(v.truck_type))+' · '+esc(v.capacity_tonnes)+' t'+(v.make_model?' · '+esc(v.make_model):'')+'</div></div>'+
+          (v.is_active!==false?'<span class="pill green">Active</span>':'<span class="pill grey">Inactive</span>')+'</div>').join("")+'</div>'
+      : 'No vehicles registered yet.')+
+      '<div style="margin-top:10px"><button class="btn ghost sm" onclick="Vehicles.form(0,'+ownerId+')">+ Add vehicle for this driver</button></div>';
+  },
+
+  form(kind,id){
+    const cfg=PEOPLE[kind], u=id?(People.cache[id]||{}):{}, edit=!!id;
+    const v=k=>esc(u[k]==null?"":u[k]);
+    const inp=(name,label,o={})=>'<div class="field"><label>'+label+(o.req?'':' <span style="color:var(--faint)">(optional)</span>')+'</label>'+
+      '<input name="'+name+'" type="'+(o.type||"text")+'" value="'+(o.type==="password"?"":v(name))+'"'+(o.req?' required':'')+
+      (o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.min?' minlength="'+o.min+'"':'')+(o.auto?' autocomplete="'+o.auto+'"':'')+'>'+
+      (o.hint?'<div class="hint">'+o.hint+'</div>':'')+'</div>';
+    const file=(name,label)=>'<div class="field"><label>'+label+' <span style="color:var(--faint)">(optional)</span></label>'+
+      '<input name="'+name+'" type="file" accept="image/*">'+(u[name]?'<div class="hint">Already uploaded. Choose a file only to replace it.</div>':'')+'</div>';
+    const pw = inp("password",edit?"New password":"Password",{type:"password",req:!edit,min:6,auto:"new-password",
+      hint:edit?"Leave blank to keep their current password.":"At least 6 characters. Share it with them securely; they can change it in the app."});
+    const login = '<div class="form-sec">Sign-in</div><div class="grid2">'+
+      inp("username","Username",{req:true,ph:kind==="drivers"?"tendai.m":"agrico",auto:"off"})+pw+'</div>';
+    const contact = '<div class="grid2">'+inp("phone","Phone",{req:kind!=="admins",ph:"+263…"})+inp("email","Email",{type:"email",ph:"name@example.com"})+'</div>';
+    const verified = kind==="admins" ? "" :
+      '<label class="check"><input type="checkbox" name="is_verified"'+((edit?u.is_verified:true)?' checked':'')+'> Verified — this '+cfg.one+' can use the marketplace straight away</label>';
+    let body="";
+    if(kind==="drivers"){
+      body = '<div class="form-sec">Driver</div>'+
+        '<div class="field"><label>Account type</label><select name="role">'+
+          '<option value="driver"'+(u.role!=="fleet_owner"?' selected':'')+'>Driver: drives their own truck</option>'+
+          '<option value="fleet_owner"'+(u.role==="fleet_owner"?' selected':'')+'>Fleet owner: runs several trucks</option></select></div>'+
+        '<div class="grid2">'+inp("first_name","First name",{req:true})+inp("last_name","Last name",{req:true})+'</div>'+
+        contact+inp("company_name","Company name",{ph:"For fleet owners"})+
+        '<div class="form-sec">Documents</div>'+
+        '<div class="grid2">'+inp("national_id_number","National ID number",{ph:"63-123456A78"})+file("national_id_image","National ID photo")+'</div>'+
+        '<div class="grid2">'+inp("license_number","Licence number")+inp("license_expiry","Licence expiry",{type:"date"})+'</div>'+
+        file("license_image","Licence photo")+
+        login+verified;
+    }else if(kind==="shippers"){
+      body = '<div class="form-sec">Shipper</div>'+
+        inp("company_name","Company or trading name",{req:true,ph:"e.g. Agri Co"})+
+        '<div class="grid2">'+inp("first_name","Contact first name")+inp("last_name","Contact last name")+'</div>'+
+        contact+login+verified;
+    }else{
+      body = '<div class="form-sec">Administrator</div>'+
+        '<div class="grid2">'+inp("first_name","First name",{req:true})+inp("last_name","Last name",{req:true})+'</div>'+
+        contact+login+
+        '<div class="auth-note" style="margin:4px 0 12px"><span>⚠</span><span>Admins can create, verify and suspend every account on the platform.</span></div>';
+    }
+    Modal.open(
+      '<div class="m-head"><h3>'+(edit?"Edit "+esc(personName(u)):"New "+cfg.one)+'</h3><button class="x" onclick="Modal.close()">×</button></div>'+
+      '<form class="m-body" onsubmit="return People.submit(event,\''+kind+'\','+(id?Number(id):"null")+')">'+body+
+        '<div class="err" id="p-err"></div>'+
+        '<div class="m-foot" style="padding:6px 0 0"><button type="button" class="btn ghost" onclick="Modal.close()">Cancel</button>'+
+          '<button class="btn" type="submit">'+(edit?"Save changes":"Create "+cfg.one)+'</button></div>'+
+      '</form>');
+    Modal._wide(kind==="drivers");
+  },
+
+  async submit(e,kind,id){
+    e.preventDefault();
+    const f=e.target, err=f.querySelector("#p-err"), btn=f.querySelector('button[type=submit]');
+    err.textContent=""; btn.disabled=true;
+    const fd=new FormData();
+    fd.append("role", f.role ? f.role.value : (kind==="admins"?"admin":"shipper"));
+    f.querySelectorAll("input").forEach(el=>{
+      if(!el.name) return;
+      if(el.type==="file"){ if(el.files[0]) fd.append(el.name, el.files[0]); return; }
+      if(el.type==="checkbox"){ fd.append(el.name, el.checked?"true":"false"); return; }
+      const val=el.value.trim();
+      if(el.name==="password"){ if(val) fd.append("password", val); return; }
+      if(val || id) fd.append(el.name, val);       // on edit, a blank field clears it
+    });
+    try{
+      const u = id ? await API.patch("/admin/users/"+id+"/",fd,{isForm:true})
+                   : await API.post("/admin/users/",fd,{isForm:true});
+      People.cache[u.id]=u;
+      toast((id?"Saved changes to ":"Created ")+personName(u)+".","ok");
+      Modal.close(); Views.refreshPendingCounts();
+      if(State.view===kind) People.load(); else People.list(kind);
+    }catch(ex){ err.textContent=ex.message; btn.disabled=false; }
+    return false;
+  },
+};
+
+
+/* ---------------- Trip tracker ---------------- */
+const Track = {
+  _map:null, _layer:null, _timer:null, _trip:null,
+  async open(tripId){
+    let trip=null;
+    try{ const all=asList(await API.get("/trips/")); trip=all.find(t=>t.id===tripId)||{id:tripId}; }
+    catch(_){ trip={id:tripId}; }
+    Track._trip=trip;
+    const load=trip.load_detail||trip.load||{}; const st=String(trip.status||"").toLowerCase();
+    Modal.open(
+      '<div class="m-head"><div><h3>'+esc(load.title||("Trip #"+tripId))+'</h3>'+
+        '<div style="color:var(--muted);font-size:13px;margin-top:2px">'+esc(load.origin||"")+' → '+esc(load.destination||"")+'</div></div>'+
+        '<button class="x" onclick="Modal.close()">×</button></div>'+
+      '<div class="m-body">'+
+        '<div style="margin-bottom:12px">'+routeLine(load.origin,load.destination,tripProgress(st),st==="completed"||st==="delivered")+'</div>'+
+        '<div id="map"></div>'+
+        '<div class="track-meta" id="track-meta"></div>'+
+        '<div id="trip-actions"></div>'+
+      '</div>',true);
+    Modal._wide(true);
+    setTimeout(()=>Track._initMap(),60);
+    Track._renderActions(trip);
+    Track.refresh(tripId);
+    if(!["completed","cancelled"].includes(st)){
+      Track._timer=setInterval(()=>Track.refresh(tripId), 6000);
+    }
+  },
+  _initMap(){
+    const el=document.getElementById("map"); if(!el||typeof L==="undefined"){ if(el) el.innerHTML='<div style="padding:20px;color:var(--muted);font-size:13px">Map unavailable offline — breadcrumb shown below.</div>'; return; }
+    Track._map=L.map(el,{zoomControl:true}).setView([-18.0,29.8],6);
+    // OSM's tile policy blocks requests with no Referer (403 "Access blocked")
+    // and requires attribution. Django's default Referrer-Policy is
+    // same-origin, which strips the Referer cross-site, so override it for tiles.
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,
+      referrerPolicy:"strict-origin-when-cross-origin",
+      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+    }).addTo(Track._map);
+    Track._layer=L.layerGroup().addTo(Track._map);
+  },
+  async refresh(tripId){
+    const meta=document.getElementById("track-meta");
+    if(!meta){ return; }            // tracker modal closed — nothing to paint
+    let data; try{ data=await API.get("/trips/"+tripId+"/track/"); }catch(ex){ return; }
+    const cur=normPt(data.current);
+    const hist=(data.history||[]).map(normPt).filter(Boolean);
+    // meta
+    meta.innerHTML =
+      tm("Status",titleCase(data.status||"—"))+
+      tm("Current",cur?cur[0].toFixed(4)+", "+cur[1].toFixed(4):"no pings yet")+
+      tm("Breadcrumb",hist.length+" point"+(hist.length===1?"":"s"))+
+      (Track._trip&&Track._trip.payment?tm("Escrow",titleCase(Track._trip.payment.status||"—")):"");
+    // map
+    if(Track._map&&Track._layer){
+      Track._layer.clearLayers();
+      if(hist.length>1) L.polyline(hist,{color:"#12b3a6",weight:4,opacity:.85}).addTo(Track._layer);
+      hist.forEach((p,i)=>L.circleMarker(p,{radius:3,color:"#0b5e58",fillColor:"#0b5e58",fillOpacity:1}).addTo(Track._layer));
+      if(cur){ L.marker(cur).addTo(Track._layer).bindPopup("Current position"); }
+      const pts=hist.concat(cur?[cur]:[]);
+      if(pts.length){ try{ Track._map.fitBounds(L.latLngBounds(pts).pad(.3),{maxZoom:11}); }catch(_){} }
+    }
+    if(Track._trip && String(data.status||"").toLowerCase()!==String(Track._trip.status||"").toLowerCase()){
+      Track._trip.status=data.status; Track._renderActions(Track._trip);
+    }
+  },
+  _renderActions(trip){
+    const el=document.getElementById("trip-actions"); if(!el) return;
+    const drv=trip.driver_detail||trip.driver||{}, load=trip.load_detail||trip.load||{};
+    const shp=load.shipper_detail||load.shipper||{};
+    const name=u=>(u&&typeof u==="object")?(u.company_name||u.username||"—"):"—";
+    el.innerHTML='<div class="divider"></div><div class="detail">'+
+      tm("Driver",name(drv))+tm("Shipper",name(shp))+
+      (trip.payment?tm("Escrow",titleCase(trip.payment.status||"—")+(trip.payment.amount?" · $"+trip.payment.amount:"")):"")+
+      '</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+      tripMessageButtons(trip)+
+      '<span class="hint" style="margin:0">Drivers update status and pings from the mobile app; this view refreshes every few seconds.</span></div>';
+  },
+  reopen(tripId){ Modal.close(); setTimeout(()=>Track.open(tripId),120); },
+};
+
+function tripMessageButtons(t){
+  const drv=uid(t.driver_detail||t.driver), load=t.load_detail||t.load||{};
+  const shp=uid(load.shipper_detail||load.shipper);
+  return (drv?'<button class="btn ghost sm" onclick="Messaging.startWith('+Number(drv)+')">Message driver</button>':'')+
+         (shp?'<button class="btn ghost sm" onclick="Messaging.startWith('+Number(shp)+')">Message shipper</button>':'');
+}
+
+/* Admin <-> driver/shipper chat. Messages from the console are flagged
+   important by the server and show that way on the person's phone. */
+const WA_SEND='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.99.99 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"/></svg>';
+const WA_NEW='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-12.3 7.5L3 21l2-5.6A8.4 8.4 0 1121 11.5z"/><path d="M12 8v7M8.5 11.5h7"/></svg>';
+
+/* WhatsApp-style messages: chat list on the left, conversation on the
+   right. Admin <-> driver/shipper chats; the server flags what the admin
+   sends as important, and it shows that way on the person's phone. */
+const Messaging = {
+  MAX:1000,
+  _chats:[], _contacts:[], _room:null, _other:null, _picking:false, _q:"",
+  _sig:"", _listT:null, _chatT:null, _qT:null, _pending:null, _sending:false,
+
+  // ---- formatting ----
+  name(u){ return u&&u.id ? personName(u) : "Conversation"; },
+  av(u){ const k=u&&u.role==="shipper"?"shipper":(u&&u.role?"driver":"");
+    return '<div class="wa-av '+k+'">'+esc(initials(Messaging.name(u||{})))+'</div>'; },
+  clock(ts){ return new Date(ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}); },
+  _days(d){ const a=new Date(d); a.setHours(0,0,0,0); const b=new Date(); b.setHours(0,0,0,0); return Math.round((b-a)/864e5); },
+  listTime(ts){ const n=Messaging._days(ts);
+    if(n===0) return Messaging.clock(ts);
+    if(n===1) return "Yesterday";
+    if(n<7) return new Date(ts).toLocaleDateString([],{weekday:"long"});
+    return new Date(ts).toLocaleDateString(); },
+  dayLabel(ts){ const n=Messaging._days(ts);
+    if(n===0) return "Today";
+    if(n===1) return "Yesterday";
+    if(n<7) return new Date(ts).toLocaleDateString([],{weekday:"long"});
+    return new Date(ts).toLocaleDateString([],{day:"numeric",month:"long",year:"numeric"}); },
+  tick(m){
+    const two=m.read_at||m.delivered_at, cls=m.read_at?"wa-tick read":"wa-tick";
+    const title=m.read_at?"Read":(m.delivered_at?"Delivered":"Sent");
+    return '<span class="'+cls+'" title="'+title+'"><svg viewBox="0 0 18 11" width="17" height="11" fill="none" stroke="currentColor" '+
+      'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+
+      (two?'<path d="M1.5 6l3 3.2L11 1.6"/><path d="M7.4 8.6l.6.6L14.5 1.6"/>':'<path d="M4 6l3 3.2L13.5 1.6"/>')+'</svg></span>';
+  },
+
+  // ---- layout ----
+  mount(){
+    clearInterval(Messaging._listT); clearInterval(Messaging._chatT);
+    Messaging._room=null; Messaging._other=null; Messaging._picking=false; Messaging._q=""; Messaging._sig="";
+    UI.content(
+      '<div class="wa" id="wa">'+
+        '<aside class="wa-side">'+
+          '<div class="wa-bar"><div class="wa-title">Chats</div>'+
+            '<button class="wa-icon" title="New chat" onclick="Messaging.pick()">'+WA_NEW+'</button></div>'+
+          '<div class="wa-search"><span aria-hidden="true">⌕</span>'+
+            '<input id="wa-q" placeholder="Search or start a new chat" autocomplete="off" oninput="Messaging.onSearch(this.value)"></div>'+
+          '<div class="wa-list" id="wa-list"><div class="wa-hint">Loading chats…</div></div>'+
+        '</aside>'+
+        '<section class="wa-main" id="wa-main">'+Messaging.emptyPane()+'</section>'+
+      '</div>');
+    Messaging._listT=setInterval(()=>{
+      if(State.view!=="messages"||!document.getElementById("wa")){ clearInterval(Messaging._listT); return; }
+      Views.refreshMessageCount();
+    },5000);
+  },
+  emptyPane(){
+    return '<div class="wa-empty"><div class="wa-empty-ic">💬</div><h3>TruckRequest Messages</h3>'+
+      '<p>Pick a chat on the left, or start a new one to message any driver or shipper. '+
+      'Your messages arrive on their phone marked <b>Important</b>.</p>'+
+      '<button class="btn" onclick="Messaging.pick()">Start a new chat</button></div>';
+  },
+
+  // ---- chat list ----
+  async loadChats(){
+    try{ Messaging._chats=asList(await API.get("/messaging/admin/chats")); }
+    catch(ex){ const el=document.getElementById("wa-list"); if(el) el.innerHTML='<div class="wa-hint">'+esc(ex.message)+'</div>'; return; }
+    UI.setCount("messages", Messaging._chats.reduce((sum,c)=>sum+Number(c.unread||0),0));
+    Messaging.paintList();
+  },
+  onSearch(v){
+    Messaging._q=v.trim(); Messaging.paintList();
+    clearTimeout(Messaging._qT); Messaging._qT=setTimeout(()=>Messaging.loadContacts(),250);
+  },
+  pick(){
+    Messaging._picking=true; Messaging._contacts=[]; Messaging.paintList(); Messaging.loadContacts();
+    const wa=document.getElementById("wa"); if(wa) wa.classList.remove("has-chat");   // phones: show the list
+    const q=document.getElementById("wa-q"); if(q) q.focus();
+  },
+  unpick(){ Messaging._picking=false; Messaging._contacts=[]; Messaging.paintList(); },
+  async loadContacts(){
+    const q=Messaging._q;
+    if(!Messaging._picking && !q){ Messaging._contacts=[]; return Messaging.paintList(); }
+    let users=[];
+    try{
+      users=asList(await API.get("/admin/users/?page_size=30&is_active=true&role=driver,fleet_owner,shipper"+
+        (q?"&search="+encodeURIComponent(q):"")));
+    }catch(_){}
+    if(q!==Messaging._q) return;                       // a newer search is on its way
+    users.forEach(u=>People.cache[u.id]=u);
+    Messaging._contacts=users; Messaging.paintList();
+  },
+  paintList(){
+    const el=document.getElementById("wa-list"); if(!el) return;
+    const q=Messaging._q.toLowerCase();
+    const contacts=Messaging._contacts.map(Messaging.contactItem).join("");
+    let html="";
+    if(Messaging._picking){
+      html='<button class="wa-back" onclick="Messaging.unpick()">← Back to chats</button>'+
+        '<div class="wa-sec">Drivers and shippers</div>'+
+        (contacts||'<div class="wa-hint">'+(q?"No drivers or shippers match.":"Loading…")+'</div>');
+    }else{
+      const chats=Messaging._chats.filter(c=>{
+        if(!q) return true;
+        const o=(c.others||[])[0]||{};
+        return Messaging.name(o).toLowerCase().includes(q)||String(o.phone||"").includes(q);
+      });
+      html=chats.map(Messaging.item).join("");
+      if(q && contacts) html+='<div class="wa-sec">Contacts</div>'+contacts;
+      if(!html) html = q ? '<div class="wa-hint">No chats or contacts match “'+esc(Messaging._q)+'”.</div>'
+        : '<div class="wa-hint">No chats yet.<br><br><button class="btn sm" onclick="Messaging.pick()">Start a new chat</button></div>';
+    }
+    const top=el.scrollTop; el.innerHTML=html; el.scrollTop=top;
+  },
+  item(c){
+    const o=(c.others||[])[0]||{}, last=c.last_message, unread=Number(c.unread||0);
+    const mine=last&&State.user&&last.user===State.user.id;
+    const prev=!last ? '<i>No messages yet</i>'
+      : last.deleted_at ? '<i>🚫 This message was deleted</i>'
+      : (mine?Messaging.tick(last):'')+esc(last.message);
+    return '<div class="wa-item'+(c.room_id===Messaging._room?' on':'')+(unread?' unread':'')+'" onclick="Messaging.open(\''+esc(c.room_id)+'\')">'+
+      Messaging.av(o)+
+      '<div class="wa-it-body">'+
+        '<div class="wa-it-top"><span class="wa-name">'+esc(Messaging.name(o))+'</span>'+
+          '<span class="wa-time">'+(last?esc(Messaging.listTime(last.timestamp)):'')+'</span></div>'+
+        '<div class="wa-it-bot"><span class="wa-prev">'+prev+'</span>'+
+          (o.role?'<span class="wa-role">'+esc(titleCase(o.role))+'</span>':'')+
+          (unread?'<span class="wa-badge">'+unread+'</span>':'')+'</div>'+
+      '</div></div>';
+  },
+  contactItem(u){
+    return '<div class="wa-item" onclick="Messaging.startWith('+Number(u.id)+')">'+Messaging.av(u)+
+      '<div class="wa-it-body"><div class="wa-it-top"><span class="wa-name">'+esc(personName(u))+'</span>'+
+        '<span class="wa-role">'+esc(titleCase(u.role))+'</span></div>'+
+        '<div class="wa-it-bot"><span class="wa-prev">'+esc(u.phone||u.email||("@"+u.username))+'</span></div></div></div>';
+  },
+
+  // ---- open a chat ----
+  async startWith(userId){
+    if(!userId) return toast("No one to message here yet.","bad");
+    try{
+      const r=await API.post("/messaging/admin/chats",{user_id:userId});
+      Modal.close();
+      if(State.view==="messages" && document.getElementById("wa")){
+        Messaging._picking=false; Messaging._contacts=[]; Messaging._q="";
+        const q=document.getElementById("wa-q"); if(q) q.value="";
+        await Messaging.loadChats();
+        await Messaging.open(r.room_id, r.other);
+      }else{
+        Messaging._pending={room:r.room_id, other:r.other};
+        Router.go("messages");
+      }
+    }catch(ex){ toast(ex.message,"bad"); }
+  },
+  async open(roomId, other){
+    const main=document.getElementById("wa-main"), wa=document.getElementById("wa");
+    if(!main||!wa) return;
+    Messaging._room=roomId; Messaging._picking=false; Messaging._sig="";
+    const c=Messaging._chats.find(c=>c.room_id===roomId);
+    Messaging._other=other||(c&&c.others&&c.others[0])||null;
+    const o=Messaging._other||{};
+    wa.classList.add("has-chat");
+    main.innerHTML=
+      '<div class="wa-bar wa-head">'+
+        '<button class="wa-icon wa-back-btn" title="Back to chats" onclick="Messaging.close()">←</button>'+
+        Messaging.av(o)+
+        '<div class="wa-head-txt"><div class="wa-name">'+esc(Messaging.name(o))+'</div>'+
+          '<div class="wa-sub">'+esc([titleCase(o.role||""),o.phone||""].filter(Boolean).join(" · "))+'</div></div>'+
+        (o.id?'<button class="wa-icon" title="Contact info" onclick="People.detail('+Number(o.id)+')">ⓘ</button>':'')+
+      '</div>'+
+      '<div class="wa-thread" id="wa-thread"><div class="wa-chip">Loading messages…</div></div>'+
+      '<div class="wa-compose">'+
+        '<div class="wa-input"><textarea id="wa-msg" rows="1" maxlength="'+Messaging.MAX+'" placeholder="Type a message" '+
+          'onkeydown="Messaging.key(event)" oninput="Messaging.grow(this)"></textarea></div>'+
+        '<button class="wa-send" id="wa-send" title="Send" onclick="Messaging.send()">'+WA_SEND+'</button>'+
+      '</div>';
+    Messaging.paintList();
+    const ta=document.getElementById("wa-msg"); if(ta) ta.focus();
+    await Messaging.refresh(true);
+    clearInterval(Messaging._chatT);
+    Messaging._chatT=setInterval(()=>Messaging.refresh(false),3000);
+  },
+  close(){
+    clearInterval(Messaging._chatT); Messaging._room=null; Messaging._other=null;
+    const wa=document.getElementById("wa"); if(wa) wa.classList.remove("has-chat");
+    const main=document.getElementById("wa-main"); if(main) main.innerHTML=Messaging.emptyPane();
+    Messaging.paintList();
+  },
+
+  // ---- conversation ----
+  async refresh(scroll){
+    const room=Messaging._room;
+    if(!room||!document.getElementById("wa-thread")){ clearInterval(Messaging._chatT); return; }
+    let data;
+    try{ data=await API.get("/messaging/chats/"+encodeURIComponent(room)+"/messages?limit=200"); }
+    catch(ex){
+      const th=document.getElementById("wa-thread");
+      if(scroll&&th) th.innerHTML='<div class="wa-chip">Could not load messages: '+esc(ex.message)+'</div>';
+      return;
+    }
+    const th=document.getElementById("wa-thread");
+    if(room!==Messaging._room||!th) return;            // switched chat or left the page meanwhile
+    const msgs=asList(data).slice().reverse();          // API is newest-first
+    const sig=msgs.map(m=>m.key+(m.read_at?"r":m.delivered_at?"d":"s")+(m.deleted_at?"x":"")).join("|");
+    if(sig!==Messaging._sig){                           // only repaint when something changed
+      const nearBottom=th.scrollHeight-th.scrollTop-th.clientHeight<80;
+      Messaging._sig=sig;
+      th.innerHTML=Messaging.thread(msgs);
+      if(scroll||nearBottom) th.scrollTop=th.scrollHeight;
+    }
+    if(msgs.some(m=>State.user&&m.user!==State.user.id&&!m.read_at)){
+      API.post("/messaging/chats/"+encodeURIComponent(room)+"/read",{})
+        .then(()=>Views.refreshMessageCount()).catch(()=>{});
+    }
+  },
+  thread(msgs){
+    let html='<div class="wa-chip wa-sys">⚠ Messages you send here arrive on their phone marked <b>Important</b>.</div>';
+    let day=null, prevUser=null;
+    msgs.forEach(m=>{
+      const d=new Date(m.timestamp).toDateString();
+      if(d!==day){ html+='<div class="wa-chip">'+esc(Messaging.dayLabel(m.timestamp))+'</div>'; day=d; prevUser=null; }
+      const mine=!!(State.user&&m.user===State.user.id);
+      html+=Messaging.bubble(m, mine, m.user!==prevUser);
+      prevUser=m.user;
+    });
+    if(!msgs.length) html+='<div class="wa-chip">No messages yet. Say hello 👋</div>';
+    return html;
+  },
+  bubble(m, mine, first){
+    const text=m.deleted_at
+      ? '<span class="wa-del">🚫 '+(mine?"You deleted this message":"This message was deleted")+'</span>'
+      : esc(m.message).replace(/\n/g,"<br>");
+    return '<div class="wa-row '+(mine?"out":"in")+(first?" first":"")+'"><div class="wa-bub">'+
+      (m.is_important&&!mine?'<div class="wa-imp">⚠ IMPORTANT</div>':'')+
+      text+'<span class="wa-spacer"></span>'+
+      '<span class="wa-meta">'+esc(Messaging.clock(m.timestamp))+(mine&&!m.deleted_at?Messaging.tick(m):'')+'</span>'+
+    '</div></div>';
+  },
+
+  // ---- compose ----
+  key(e){ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); Messaging.send(); } },
+  grow(t){ t.style.height="20px"; t.style.height=Math.min(t.scrollHeight,120)+"px"; },
+  async send(){
+    const ta=document.getElementById("wa-msg"), btn=document.getElementById("wa-send"), room=Messaging._room;
+    if(!ta||!room||Messaging._sending) return;
+    const text=ta.value.trim();
+    if(!text) return;
+    Messaging._sending=true; btn.disabled=true;
+    try{
+      await API.post("/messaging/chats/"+encodeURIComponent(room)+"/send",{message:text});
+      ta.value=""; Messaging.grow(ta);
+      await Messaging.refresh(true);
+      Views.refreshMessageCount();
+    }catch(ex){ toast(ex.message,"bad"); }
+    Messaging._sending=false; btn.disabled=false; ta.focus();
+  },
+};
+
+// width helper for modal
+Modal._wide=function(on){ document.getElementById("modal").classList.toggle("wide",!!on); };
+const _origClose=Modal.close;
+Modal.close=function(){ document.getElementById("modal").classList.remove("wide"); _origClose(); };
+
+function normPt(p){
+  if(!p) return null;
+  if(Array.isArray(p)&&p.length>=2) return [Number(p[0]),Number(p[1])];
+  if(typeof p==="object"){
+    const lat=p.lat??p.latitude??p.current_lat??p.y;
+    const lng=p.lng??p.lon??p.longitude??p.current_lng??p.x;
+    if(lat!=null&&lng!=null) return [Number(lat),Number(lng)];
+  }
+  if(typeof p==="string"&&p.includes(",")){ const m=p.split(",").map(Number); if(m.length>=2&&!m.some(isNaN)) return [m[0],m[1]]; }
+  return null;
+}
+function tm(l,v){ return '<div class="tm"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div>'; }
+
+/* ---------------- Boot ---------------- */
+(function boot(){
+  UI.setApiChips();
+  UI.ping();
+  if(State.access && State.user && !isAdmin()){
+    // A driver/shipper session left over from before the console became admin-only.
+    State.access=State.refresh=State.user=null; saveSession();
+  }
+  if(State.access && State.user){ UI.enterApp(); }
+  else { document.getElementById("auth").style.display="grid"; }
+})();
+</script>
+</body>
+</html>

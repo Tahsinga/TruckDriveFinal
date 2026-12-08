@@ -1,0 +1,13 @@
+{% extends "emails/base_email.html" %}
+{% block title %}New load available{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#1b5e20;">New load for you, {{ driver_name }}</h2>
+<p>A load matching your route is available:</p>
+<table role="presentation" style="width:100%; margin:16px 0; font-size:14px;">
+  <tr><td style="padding:4px 0; color:#666;">Load ID</td><td style="padding:4px 0;">#{{ load_id }}</td></tr>
+  <tr><td style="padding:4px 0; color:#666;">Pickup</td><td style="padding:4px 0;">{{ pickup }}</td></tr>
+  <tr><td style="padding:4px 0; color:#666;">Drop-off</td><td style="padding:4px 0;">{{ dropoff }}</td></tr>
+</table>
+<p>Open the TruckRequest app to accept this load before it's taken.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

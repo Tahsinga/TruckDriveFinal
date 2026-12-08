@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Document expiring soon{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#e65100;">Your {{ document_name }} is expiring soon</h2>
+<p>Hi {{ driver_name }},</p>
+<p>Your {{ document_name }} is set to expire on <strong>{{ expiry_date }}</strong>. Please upload an updated copy before then to keep your account in good standing.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

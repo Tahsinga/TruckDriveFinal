@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    
+    {
+      "name": "ZTE Blade A54",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "192.168.2.105:34455"
+    },
+    {
+      "name": "TECNO CL6k",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "192.168.110.47:35381"
+    },
+    
+  ],
+  "compounds": [
+    {
+      "name": "Run ZTE + TECNO ",
+      "configurations": ["ZTE Blade A54", "TECNO CL6k"]
+    }
+  ]
+}

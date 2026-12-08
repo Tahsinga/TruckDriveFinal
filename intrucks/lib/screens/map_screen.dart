@@ -1,0 +1,4005 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
+
+import '../core/config.dart';
+import '../core/theme.dart';
+import '../core/travel.dart';
+import '../services/route_service.dart';
+import '../models/models.dart';
+import '../providers/auth_provider.dart';
+import '../providers/market_provider.dart';
+import '../widgets/eta_picker.dart';
+import '../widgets/rating_badge.dart';
+import '../widgets/notification_badge.dart';
+import 'trips/trip_track_screen.dart';
+import 'shipper/load_detail_screen.dart';
+import 'shipper/post_load_screen.dart';
+
+/// The heart of the app — an inDrive-style map using Leaflet (flutter_map).
+/// Whether the driver is currently online (sharing location). The home
+/// screen's nav bar listens to this to colour its top edge green / red.
+final ValueNotifier<bool> driverOnline = ValueNotifier<bool>(false);
+
+class MapScreen extends StatefulWidget {
+  const MapScreen({super.key});
+
+  @override
+  State<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  final MapController _mapController = MapController();
+  // Built-in on-disk tile cache is on by default in flutter_map 8.2+, so
+  // revisited areas load from disk instead of the network.
+  final NetworkTileProvider _tileProvider = NetworkTileProvider();
+  bool _loadingNearby = false;
+  LatLng? _me;
+  bool _online = false;
+  Timer? _presenceTimer;
+  Timer? _refreshTimer;
+  StreamSubscription<Position>? _positionStream;
+  StreamSubscription<ServiceStatus>? _serviceStatusStream;
+  // GPS, the nearby-refresh and presence timers only run while the app is on
+  // screen; they are paused in the background to save battery.
+  bool _paused = false;
+  bool _locationStarted = false;
+
+  List<Bid> _activeBids = [];
+  Load? _activeLoad;
+  bool _manualLoadSelection = false;
+  bool _openLoadsFetched = false;
+  bool _isSearching = false;
+  // The truck button opens the list of nearby trucks. Their pins are
+  // always on the map.
+  bool _showDrivers = false;
+
+  // Driver map: floating list of load locations, and the one in focus.
+  bool _showLoadList = false;
+  int? _selectedLoadId;
+
+  // Driver map: live request popups folded down to a small bar.
+  bool _requestsCollapsed = false;
+
+  // Shipper map: the selected load's card folded down to its header.
+  bool _activeBriefCollapsed = false;
+
+  // Harare CBD fallback if location permission is denied.
+  static const _fallback = LatLng(-17.8292, 31.0522);
+
+  AnimationController? _moveController;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initLocation();
+      _listenToServiceStatus();
+      context.read<MarketProvider>().fetchSystemSettings();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    driverOnline.value = false;
+    _moveController?.dispose();
+    _presenceTimer?.cancel();
+    _refreshTimer?.cancel();
+    _positionStream?.cancel();
+    _serviceStatusStream?.cancel();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_paused) return;
+      _paused = false;
+      if (!_locationStarted) return;
+      _startPositionStream();
+      _startRefreshTimer();
+      _loadNearby();
+      if (_online) _startPresenceTimer(pushNow: true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      if (_paused) return;
+      _paused = true;
+      _positionStream?.cancel();
+      _positionStream = null;
+      _refreshTimer?.cancel();
+      _presenceTimer?.cancel();
+    }
+  }
+
+  void _startRefreshTimer() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: AppConfig.nearbyRefreshSec),
+      (_) => _loadNearby(),
+    );
+  }
+
+  void _startPresenceTimer({bool pushNow = false}) {
+    final market = context.read<MarketProvider>();
+    Future<void> push() async {
+      if (!_online || _paused) return;
+      // The GPS stream already keeps _me fresh; no extra GPS fix needed.
+      final p = _me ?? await _currentPosition();
+      await market.pushPresence(p.latitude, p.longitude, true);
+    }
+
+    _presenceTimer?.cancel();
+    if (pushNow) push();
+    _presenceTimer = Timer.periodic(
+      const Duration(seconds: AppConfig.presenceIntervalSec),
+      (_) => push(),
+    );
+  }
+
+  void _listenToServiceStatus() {
+    _serviceStatusStream = Geolocator.getServiceStatusStream().listen((status) {
+      if (status == ServiceStatus.enabled) {
+        _initLocation();
+      } else {
+        _syncPresence(false);
+      }
+    });
+  }
+
+  void _animatedMapMove(
+    LatLng destLocation,
+    double destZoom, {
+    Duration duration = const Duration(milliseconds: 1000),
+  }) {
+    _moveController?.stop();
+    _moveController?.dispose();
+
+    final camera = _mapController.camera;
+    final latTween = Tween<double>(
+      begin: camera.center.latitude,
+      end: destLocation.latitude,
+    );
+    final lngTween = Tween<double>(
+      begin: camera.center.longitude,
+      end: destLocation.longitude,
+    );
+    final zoomTween = Tween<double>(begin: camera.zoom, end: destZoom);
+
+    _moveController = AnimationController(duration: duration, vsync: this);
+    final Animation<double> animation = CurvedAnimation(
+      parent: _moveController!,
+      curve: Curves.easeInOutCubic,
+    );
+
+    _moveController!.addListener(() {
+      if (!mounted) return;
+      _mapController.move(
+        LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
+        zoomTween.evaluate(animation),
+      );
+    });
+
+    _moveController!.forward();
+  }
+
+  Future<void> _initLocation() async {
+    final hasPermission = await _handlePermission();
+    if (!hasPermission) return;
+
+    final lastPos = await Geolocator.getLastKnownPosition();
+    if (lastPos != null && mounted) {
+      setState(() => _me = LatLng(lastPos.latitude, lastPos.longitude));
+      _animatedMapMove(_me!, 16.5);
+    }
+
+    _locationStarted = true;
+    if (!_paused) _startPositionStream();
+
+    final pos = await _currentPosition();
+    if (!mounted) return;
+
+    setState(() => _me = pos);
+    _animatedMapMove(pos, 16.5);
+    // Only drivers go "online" for shippers to find. (Shippers used to send
+    // this too and showed up as an extra driver on their own map.)
+    if (context.read<AuthProvider>().user?.isDriver ?? false) {
+      await _syncPresence(true);
+    }
+
+    _loadNearby();
+    if (!_paused) _startRefreshTimer();
+  }
+
+  void _startPositionStream() {
+    _positionStream?.cancel();
+    _positionStream =
+        Geolocator.getPositionStream(
+          // 15 m between updates: enough to follow a truck on the map,
+          // far fewer GPS wake-ups than 5 m.
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 15,
+          ),
+        ).listen((p) {
+          if (mounted) {
+            setState(() => _me = LatLng(p.latitude, p.longitude));
+          }
+        });
+  }
+
+  Future<bool> _handlePermission() async {
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return false;
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) return false;
+      }
+      return permission != LocationPermission.deniedForever;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<LatLng> _currentPosition() async {
+    try {
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      return LatLng(p.latitude, p.longitude);
+    } catch (_) {
+      return _me ?? _fallback;
+    }
+  }
+
+  Future<void> _loadNearby() async {
+    // Skip a tick if the previous refresh is still in flight, so slow
+    // responses can't pile up requests and stall marker updates.
+    if (!mounted || _loadingNearby) return;
+    _loadingNearby = true;
+    try {
+      await _loadNearbyOnce();
+    } finally {
+      _loadingNearby = false;
+    }
+  }
+
+  Future<void> _loadNearbyOnce() async {
+    if (!mounted) return;
+    final pos = _me ?? await _currentPosition();
+    if (!mounted) return;
+    final market = context.read<MarketProvider>();
+    await market.fetchNearby(pos.latitude, pos.longitude);
+    if (!mounted) return;
+
+    final user = context.read<AuthProvider>().user;
+    if (user?.isShipper ?? false) {
+      await market.refreshOpenLoads();
+      _openLoadsFetched = true;
+      // Backup for live updates: if a trip moved on (e.g. delivered) and
+      // the live message was missed, update My Loads too.
+      if (await market.refreshTripsSilently()) {
+        await market.refreshLoadsSilently();
+      }
+
+      // Ensure _activeLoad is still valid/open. If it was accepted elsewhere, reset it.
+      if (_activeLoad != null &&
+          !market.openLoads.any((l) => l.id == _activeLoad!.id)) {
+        _activeLoad = null;
+        _activeBids = [];
+        if (_isSearching) _stopSearching();
+      }
+
+      if (market.openLoads.isNotEmpty) {
+        if (!_manualLoadSelection || _activeLoad == null) {
+          _activeLoad = market.openLoads.first;
+        } else {
+          // Swap in the fresh copy so edits show up on the card.
+          final id = _activeLoad!.id;
+          for (final l in market.openLoads) {
+            if (l.id == id) {
+              _activeLoad = l;
+              break;
+            }
+          }
+        }
+        // Only fetch and show bids if the shipper is actively searching
+        if (_isSearching && _activeLoad != null) {
+          final allBids = await market.fetchBidsForLoad(_activeLoad!.id);
+          // Only show 'pending' bids; rejected/expired ones vanish completely
+          _activeBids = allBids.where((b) => b.status == 'pending').toList();
+          _refreshBidRoutes();
+        } else {
+          _activeBids = [];
+        }
+      } else {
+        _activeLoad = null;
+        _activeBids = [];
+        if (_isSearching) _stopSearching();
+      }
+    } else {
+      // Drivers: one load at a time. Picks up a newly accepted bid within
+      // one refresh, and frees the driver again once the trip is delivered.
+      await market.refreshTripsSilently();
+    }
+
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _editActiveLoad() async {
+    final load = _activeLoad;
+    if (load == null) return;
+    HapticFeedback.selectionClick();
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => PostLoadScreen(existingLoad: load)),
+    );
+    if (!mounted) return;
+    // Pull the saved changes so the card shows them right away.
+    await context.read<MarketProvider>().refreshOpenLoads();
+    if (!mounted) return;
+    _loadNearby();
+  }
+
+  Future<void> _startSearching() async {
+    if (_activeLoad == null) {
+      _showSnackBar('Please select a load first');
+      _showLoadPicker();
+      return;
+    }
+
+    final market = context.read<MarketProvider>();
+    final ok = await market.broadcastLoad(_activeLoad!.id, true);
+    if (!ok) {
+      _showSnackBar('Could not start search. Try again.');
+      return;
+    }
+
+    // Very slow zoom out
+    _animatedMapMove(
+      _me ?? _fallback,
+      13.5,
+      duration: const Duration(milliseconds: 4500),
+    );
+
+    // Rings appear after zoom is well underway
+    await Future.delayed(const Duration(milliseconds: 2000));
+    if (mounted) {
+      setState(() => _isSearching = true);
+    }
+    _loadNearby();
+  }
+
+  void _stopSearching() async {
+    if (_activeLoad != null) {
+      final market = context.read<MarketProvider>();
+      // Notify backend to stop broadcasting
+      await market.broadcastLoad(_activeLoad!.id, false);
+      if (!mounted) return;
+
+      // Expire current offers: Reject them on the backend so drivers see they are no longer active
+      for (var bid in _activeBids) {
+        if (bid.status == 'pending') {
+          market.rejectBid(bid.id);
+        }
+      }
+    }
+
+    setState(() {
+      _isSearching = false;
+      _activeBids = []; // Immediately clear from UI
+    });
+    // Extra slow zoom in
+    _animatedMapMove(
+      _me ?? _fallback,
+      16.5,
+      duration: const Duration(milliseconds: 7000),
+    );
+  }
+
+  void _showLoadPicker() {
+    final theme = Theme.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Select a load to search for',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.4,
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: context.read<MarketProvider>().openLoads.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (_, i) {
+                  final load = context.read<MarketProvider>().openLoads[i];
+                  return ListTile(
+                    tileColor: _Pal.of(context).card,
+                    textColor: _Pal.of(context).text,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: _Pal.of(context).border),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: _Pal.of(context).tint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.inventory_2_rounded,
+                        color: _Pal.of(context).accent,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      load.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: _Pal.of(context).text,
+                      ),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '${load.origin} → ${load.destination}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _Pal.of(context).muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: _Pal.of(context).accent,
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _activeLoad = load;
+                        _manualLoadSelection = true;
+                      });
+                      Navigator.pop(context);
+                      _loadNearby();
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _syncPresence(bool value) async {
+    final hasPermission = await _handlePermission();
+    if (!hasPermission && value) {
+      setState(() => _online = false);
+      driverOnline.value = false;
+      return;
+    }
+
+    if (!mounted) return;
+    final market = context.read<MarketProvider>();
+
+    if (value) {
+      final pos = await _currentPosition();
+      await market.pushPresence(pos.latitude, pos.longitude, true);
+
+      if (!mounted) return;
+
+      setState(() => _online = true);
+      driverOnline.value = true;
+      _startPresenceTimer();
+    } else {
+      setState(() => _online = false);
+      driverOnline.value = false;
+      _presenceTimer?.cancel();
+      final pos = _me ?? _fallback;
+      await market.pushPresence(pos.latitude, pos.longitude, false);
+    }
+  }
+
+  /// Where distances are measured from on the shipper's map: the selected
+  /// load's pickup if it has coordinates, else the shipper's own position.
+  LatLng? get _shipperRef {
+    final l = _activeLoad;
+    if (l?.originLat != null && l?.originLng != null) {
+      return LatLng(l!.originLat!, l.originLng!);
+    }
+    return _me;
+  }
+
+  Bid? _bidFrom(int driverId) {
+    for (final b in _activeBids) {
+      if (b.driver?.id == driverId) return b;
+    }
+    return null;
+  }
+
+  /// Road route from each bidding driver to the pickup, cached and only
+  /// refetched when the driver has moved a fair way.
+  final Map<int, ({LatLng from, RouteInfo route})> _bidRoutes = {};
+
+  Future<void> _refreshBidRoutes() async {
+    final to = _shipperRef;
+    if (to == null) return;
+    for (final bid in _activeBids) {
+      final id = bid.driver?.id;
+      if (id == null || !bid.hasDriverLocation) continue;
+      final from = LatLng(bid.driverLat!, bid.driverLng!);
+      final cached = _bidRoutes[id];
+      if (cached != null &&
+          const Distance().as(LengthUnit.Meter, cached.from, from) < 500) {
+        continue;
+      }
+      try {
+        final route = await RouteService.getRoute(from, to);
+        _bidRoutes[id] = (from: from, route: route);
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Straight-line km from a point to the shipper's reference point.
+  double _kmToRef(LatLng p, double fallbackKm) {
+    final ref = _shipperRef;
+    if (ref == null) return fallbackKm;
+    return const Distance().as(LengthUnit.Meter, p, ref) / 1000;
+  }
+
+  /// Minutes to drive: the road route when we have it, else an estimate.
+  double _minutes(double km, RouteInfo? route) =>
+      route != null ? route.durationSeconds / 60 : estimateDriveMinutes(km);
+
+  /// Text for an offer card: how far the driver is and how long to pickup.
+  String? _bidAwayText(Bid bid) {
+    if (!bid.hasDriverLocation) return null;
+    final route = _bidRoutes[bid.driver?.id]?.route;
+    final km = route != null
+        ? route.distanceMeters / 1000
+        : (bid.distanceToPickupKm ??
+              _kmToRef(LatLng(bid.driverLat!, bid.driverLng!), 0));
+    return '${formatKm(km)} away · ${formatMinutes(_minutes(km, route))} to pickup';
+  }
+
+  /// A live request gets a popup card unless the driver closed it.
+  bool _showsRequestPopup(MarketProvider market, NearbyMarker m) =>
+      m.type == 'load' &&
+      m.isSearching &&
+      !market.dismissedRequestIds.contains(m.id);
+
+  /// Live requests the driver can see on the map, nearest first.
+  List<NearbyMarker> _requestLoads(MarketProvider market) {
+    if (market.activeTrip != null) return const [];
+    return market.nearby
+        .where((m) => m.type == 'load' && m.isSearching)
+        .toList()
+      ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+  }
+
+  void _toggleLoadList(List<NearbyMarker> loads) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _showLoadList = !_showLoadList;
+      if (!_showLoadList) _selectedLoadId = null;
+    });
+    if (_showLoadList && loads.isNotEmpty) _fitLoads(loads);
+  }
+
+  /// Zoom out to show every load (and the driver).
+  void _fitLoads(List<NearbyMarker> loads) {
+    final pts = [?_me, for (final l in loads) LatLng(l.lat, l.lng)];
+    if (pts.length == 1) {
+      _animatedMapMove(pts.first, 15);
+      return;
+    }
+    final top = MediaQuery.of(context).padding.top;
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: pts,
+        padding: EdgeInsets.fromLTRB(60, top + 310, 60, 300),
+        maxZoom: 16,
+      ),
+    );
+  }
+
+  /// First tap flies to the load; tapping the same one again opens it.
+  void _focusLoad(NearbyMarker m) {
+    HapticFeedback.lightImpact();
+    if (_selectedLoadId == m.id) {
+      _openLoadDetails(m);
+      return;
+    }
+    setState(() => _selectedLoadId = m.id);
+    _animatedMapMove(LatLng(m.lat, m.lng), 15.5);
+  }
+
+  List<Marker> _markers(List<NearbyMarker> items) {
+    final markers = <Marker>[];
+    if (_me != null) {
+      markers.add(
+        Marker(
+          key: const ValueKey('my-location'),
+          point: _me!,
+          width: _MyLocationMarker.size,
+          height: _MyLocationMarker.size,
+          child: _MyLocationMarker(active: _isSearching || _online),
+        ),
+      );
+    }
+    final isShipper = !(context.read<AuthProvider>().user?.isDriver ?? false);
+    final shownDrivers = <int>{};
+
+    // Shipper: the selected load's pickup point.
+    final l = _activeLoad;
+    if (isShipper && l?.originLat != null && l?.originLng != null) {
+      markers.add(
+        Marker(
+          point: LatLng(l!.originLat!, l.originLng!),
+          width: 36,
+          height: 36,
+          child: const _PickupPin(),
+        ),
+      );
+    }
+
+    for (final m in items) {
+      String? label;
+      Bid? bid;
+      if (m.type == 'driver' && isShipper) {
+        bid = _bidFrom(m.id);
+        shownDrivers.add(m.id);
+        final km = _kmToRef(LatLng(m.lat, m.lng), m.distanceKm);
+        final mins = formatMinutes(_minutes(km, _bidRoutes[m.id]?.route));
+        final stars = RatingBadge.short(m.ratingAvg, m.ratingCount);
+        // Offers: price + rating; other trucks: rating + time away.
+        label = bid != null ? '\$${bid.price} · $stars' : '$stars · $mins';
+      } else if (m.type == 'load' && !isShipper) {
+        label =
+            '${formatKm(m.distanceKm)} · '
+            '${formatMinutes(estimateDriveMinutes(m.distanceKm))}';
+      }
+      final isRequest = m.type == 'load' && !isShipper;
+      markers.add(
+        _placeMarker(
+          point: LatLng(m.lat, m.lng),
+          isDriverPin: m.type == 'driver',
+          highlighted: bid != null || (isRequest && m.id == _selectedLoadId),
+          image: m.image,
+          label: label,
+          // Shippers' live requests ripple in coral, so they stand apart from
+          // the driver's own green/amber location ripple.
+          ripple: isRequest ? _requestCoral : null,
+          onTap: () => _showMarkerDetails(m),
+        ),
+      );
+    }
+
+    // Offers from drivers outside the nearby radius: still show where they are.
+    if (isShipper) {
+      for (final b in _activeBids) {
+        final id = b.driver?.id;
+        if (id == null || shownDrivers.contains(id) || !b.hasDriverLocation) {
+          continue;
+        }
+        markers.add(
+          _placeMarker(
+            point: LatLng(b.driverLat!, b.driverLng!),
+            isDriverPin: true,
+            highlighted: true,
+            label:
+                '\$${b.price} · ${RatingBadge.short(double.tryParse(b.driver?.ratingAvg ?? '') ?? 0, b.driver?.ratingCount ?? 0)}',
+          ),
+        );
+      }
+    }
+    return markers;
+  }
+
+  Marker _placeMarker({
+    required LatLng point,
+    required bool isDriverPin,
+    bool highlighted = false,
+    String? image,
+    String? label,
+    Color? ripple,
+    VoidCallback? onTap,
+  }) {
+    const w = 124.0, h = 78.0, circle = 46.0;
+    return Marker(
+      point: point,
+      width: w,
+      height: h,
+      // Put the circle's centre (not the label) on the map point.
+      alignment: Marker.computePixelAlignment(
+        width: w,
+        height: h,
+        left: w / 2,
+        top: circle / 2,
+      ),
+      child: _LabeledPin(
+        size: circle,
+        color:
+            ripple ??
+            (highlighted
+                ? AppTheme.amber
+                : (isDriverPin ? AppTheme.tealLight : AppTheme.amber)),
+        ripple: ripple,
+        icon: isDriverPin
+            ? Icons.local_shipping_rounded
+            : Icons.inventory_2_rounded,
+        image: image,
+        label: label,
+        highlighted: highlighted,
+        onTap: onTap,
+      ),
+    );
+  }
+
+  /// Full-screen details for a live request (driver side). Uses the load
+  /// that came with the map data, or fetches it if only the short form came.
+  Future<void> _openLoadDetails(NearbyMarker m) async {
+    final load = m.load ?? await context.read<MarketProvider>().fetchLoad(m.id);
+    if (!mounted) return;
+    if (load == null) {
+      _showSnackBar('Could not load details');
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoadDetailScreen(
+          load: load,
+          // Busy drivers can look but not bid.
+          onBid: context.read<MarketProvider>().activeTrip == null
+              ? () => _openBidSheet(load)
+              : null,
+        ),
+      ),
+    );
+  }
+
+  void _showMarkerDetails(NearbyMarker m) {
+    final theme = Theme.of(context);
+    final auth = context.read<AuthProvider>();
+    final isShipper = auth.user?.isShipper ?? true;
+
+    // Drivers tapping a load pin get the full details page.
+    if (m.type == 'load' && !isShipper) {
+      _openLoadDetails(m);
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (m.image != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.network(
+                      m.image!,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: m.type == 'driver'
+                              ? _Pal.of(context).tint
+                              : _Pal.of(context).amberTint,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          m.type == 'driver'
+                              ? Icons.local_shipping
+                              : Icons.inventory_2,
+                          color: m.type == 'driver'
+                              ? AppTheme.teal
+                              : Colors.orange,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: m.type == 'driver'
+                          ? _Pal.of(context).tint
+                          : _Pal.of(context).amberTint,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      m.type == 'driver'
+                          ? Icons.local_shipping
+                          : Icons.inventory_2,
+                      color: m.type == 'driver' ? AppTheme.teal : Colors.orange,
+                    ),
+                  ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                        ),
+                      ),
+                      Text(
+                        m.subtitle,
+                        style: TextStyle(color: _Pal.of(context).muted),
+                      ),
+                      if (m.type == 'driver') ...[
+                        const SizedBox(height: 4),
+                        RatingBadge(
+                          average: m.ratingAvg,
+                          count: m.ratingCount,
+                          size: 14,
+                          textColor: _Pal.of(context).text,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                if (m.type == 'load' && !isShipper) {
+                  _fetchAndBid(m.id);
+                }
+              },
+              child: Text(
+                m.type == 'driver' ? 'Contact Driver' : 'Place a Bid',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _fetchAndBid(int loadId) async {
+    try {
+      final res = await context.read<MarketProvider>().fetchLoad(loadId);
+      if (res != null && mounted) {
+        _openBidSheet(res);
+      }
+    } catch (e) {
+      _showSnackBar('Could not load details');
+    }
+  }
+
+  Future<void> _openBidSheet(Load load) async {
+    final theme = Theme.of(context);
+    final priceC = TextEditingController(text: load.budget ?? '');
+    int? etaHours;
+    final formKey = GlobalKey<FormState>();
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 32,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 32,
+        ),
+        child: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Place your Offer',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${load.origin} → ${load.destination}',
+                  style: TextStyle(color: _Pal.of(context).muted, fontSize: 14),
+                ),
+                const Divider(height: 40),
+
+                // Chosen first: both "Accept" and the counter offer use it.
+                EtaPickerField(onChanged: (h) => etaHours = h),
+                const SizedBox(height: 24),
+
+                if (load.budget != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _Pal.of(context).card,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppTheme.teal.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          color: AppTheme.teal,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Shipper\'s Proposed Budget',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: _Pal.of(context).muted,
+                                ),
+                              ),
+                              Text(
+                                '\$${load.budget}',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppTheme.teal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton(
+                          onPressed: () async {
+                            // Needs the pickup time (price is the budget).
+                            if (!formKey.currentState!.validate()) return;
+                            final ok = await context
+                                .read<MarketProvider>()
+                                .placeBid(
+                                  loadId: load.id,
+                                  price: load.budget!,
+                                  etaHours: etaHours!,
+                                );
+                            if (ok && ctx.mounted) {
+                              Navigator.pop(ctx);
+                              _showSnackBar('Budget accepted! Offer sent.');
+                            } else if (!ok && mounted) {
+                              _showSnackBar(
+                                context.read<MarketProvider>().error ??
+                                    'Could not send your offer.',
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.teal,
+                            minimumSize: const Size(80, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                          ),
+                          child: const Text(
+                            'Accept',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Center(
+                    child: Text(
+                      '— OR ENTER YOUR PRICE —',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+
+                TextFormField(
+                  controller: priceC,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Your Price Offer',
+                    prefixIcon: const Icon(
+                      Icons.attach_money,
+                      color: AppTheme.teal,
+                    ),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.isEmpty) ? 'Enter a price' : null,
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      if (!formKey.currentState!.validate()) return;
+                      final ok = await context.read<MarketProvider>().placeBid(
+                        loadId: load.id,
+                        price: priceC.text.trim(),
+                        etaHours: etaHours!,
+                      );
+                      if (ok && ctx.mounted) {
+                        Navigator.pop(ctx);
+                        _showSnackBar('Counter offer sent!');
+                      } else if (!ok && mounted) {
+                        _showSnackBar(
+                          context.read<MarketProvider>().error ??
+                              'Could not send your offer.',
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.amber,
+                      foregroundColor: AppTheme.ink,
+                    ),
+                    child: const Text(
+                      'Send Counter Offer',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDriver = context.watch<AuthProvider>().user?.isDriver ?? false;
+    final market = context.watch<MarketProvider>();
+    final center = _me ?? _fallback;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              // Dark fill behind tiles that are still loading, instead of
+              // flutter_map's default light grey (showed as white boxes).
+              backgroundColor: AppTheme.darkBg,
+              initialCenter: center,
+              initialZoom: 17.0,
+              minZoom: 3,
+              maxZoom: 20,
+            ),
+            children: [
+              _darkTiles(
+                context,
+                TileLayer(
+                  // See AppTheme.mapTileUrl: MapTiler @2x with a key, else
+                  // OpenStreetMap. No retinaMode (tiles are already sized
+                  // right; emulating retina would fetch 4x the tiles).
+                  urlTemplate: AppTheme.mapTileUrl(context),
+                  userAgentPackageName: 'com.tigerweb.truckrequest',
+                  // One provider for the screen's lifetime: creating it in
+                  // build() made a new HTTP client (no connection reuse) on
+                  // every location tick / refresh.
+                  tileProvider: _tileProvider,
+                  // Keep more off-screen tiles in memory so panning back is
+                  // instant, and retry tiles that failed on a network blip.
+                  keepBuffer: 4,
+                  panBuffer: 1,
+                  evictErrorTileStrategy:
+                      EvictErrorTileStrategy.notVisibleRespectMargin,
+                ),
+              ),
+              if ((_isSearching || _online) && _me != null)
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: _me!,
+                      radius: 800,
+                      useRadiusInMeter: true,
+                      color: AppTheme.teal.withValues(alpha: 0.04),
+                      borderColor: AppTheme.teal.withValues(alpha: 0.1),
+                      borderStrokeWidth: 1,
+                    ),
+                  ],
+                ),
+              MarkerLayer(
+                markers: _markers(
+                  market.nearby.where((m) {
+                    if (isDriver) {
+                      // Where shippers are requesting, online or not
+                      // (bidding still needs a free driver).
+                      return market.activeTrip == null &&
+                          m.type == 'load' &&
+                          m.isSearching;
+                    }
+                    return m.type == 'driver' || m.isSearching;
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+          if (isDriver)
+            Positioned(
+              right: 20,
+              top: MediaQuery.of(context).padding.top + 175,
+              child: _LoadsFab(
+                count: _requestLoads(market).length,
+                active: _showLoadList,
+                onTap: () => _toggleLoadList(_requestLoads(market)),
+              ),
+            ),
+          if (isDriver && _showLoadList)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: MediaQuery.of(context).padding.top + 240,
+              child: _LoadLocationsBar(
+                loads: _requestLoads(market),
+                selectedId: _selectedLoadId,
+                onSelect: _focusLoad,
+                onShowAll: () => _fitLoads(_requestLoads(market)),
+              ),
+            ),
+          if (!isDriver)
+            Positioned(
+              right: 20,
+              top: MediaQuery.of(context).padding.top + 175,
+              child: FloatingActionButton.small(
+                heroTag: 'toggle_drivers',
+                onPressed: () {
+                  setState(() => _showDrivers = !_showDrivers);
+                  if (_showDrivers) _loadNearby();
+                },
+                backgroundColor: _showDrivers
+                    ? AppTheme.teal
+                    : theme.colorScheme.surface.withValues(alpha: 0.9),
+                foregroundColor: _showDrivers ? Colors.white : AppTheme.teal,
+                child: Icon(
+                  _showDrivers
+                      ? Icons.local_shipping
+                      : Icons.local_shipping_outlined,
+                ),
+              ),
+            ),
+          Positioned(
+            left: 20,
+            right: 20,
+            top: MediaQuery.of(context).padding.top + 20,
+            child: _TopCard(
+              isDriver: isDriver,
+              count: market.nearby
+                  .where(
+                    (m) => isDriver ? m.type == 'load' : m.type == 'driver',
+                  )
+                  .length,
+            ),
+          ),
+          Positioned(
+            right: 20,
+            top: MediaQuery.of(context).padding.top + 110,
+            child: Column(
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () async {
+                      HapticFeedback.lightImpact();
+                      if (_me != null) {
+                        _animatedMapMove(
+                          _me!,
+                          16.5,
+                          duration: const Duration(milliseconds: 1500),
+                        );
+                      }
+                      final pos = await _currentPosition();
+                      if (mounted) {
+                        setState(() => _me = pos);
+                        _animatedMapMove(
+                          pos,
+                          16.5,
+                          duration: const Duration(milliseconds: 1500),
+                        );
+                        _loadNearby();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(5),
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.1),
+                            blurRadius: 15,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: const Center(
+                          child: Icon(
+                            Icons.my_location_rounded,
+                            color: AppTheme.teal,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Notifications: below the location buttons. On the driver map it
+          // slides down under the load-locations row while that's open.
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            right: 20,
+            top:
+                MediaQuery.of(context).padding.top +
+                (isDriver && _showLoadList ? 312 : 240),
+            child: Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 15,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: const NotificationBadge(color: AppTheme.teal),
+            ),
+          ),
+          // Action Panels
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!isDriver && _activeBids.isNotEmpty)
+                  _BidsOverlay(
+                    bids: _activeBids,
+                    awayText: _bidAwayText,
+                    onAccept: (bid) async {
+                      final trip = await market.acceptBid(bid.id);
+                      if (trip == null) {
+                        // e.g. the driver took another load meanwhile.
+                        _showSnackBar(
+                          market.error ?? 'Could not accept this offer.',
+                        );
+                        _loadNearby();
+                        return;
+                      }
+                      if (!context.mounted) return;
+                      _stopSearching();
+                      _showSnackBar('Bid accepted! Trip started.');
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => TripTrackScreen(trip: trip),
+                        ),
+                      );
+                      _loadNearby();
+                    },
+                    onDecline: (bid) async {
+                      final ok = await market.rejectBid(bid.id);
+                      if (ok && mounted) {
+                        setState(() {
+                          _activeBids.removeWhere((b) => b.id == bid.id);
+                        });
+                        _showSnackBar('Offer declined');
+                      }
+                    },
+                  ),
+                if (isDriver && market.activeTrip != null)
+                  _ActiveTripCard(
+                    trip: market.activeTrip!,
+                    onOpen: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TripTrackScreen(trip: market.activeTrip!),
+                      ),
+                    ),
+                  )
+                else if (isDriver &&
+                    _online &&
+                    market.nearby.any((m) => _showsRequestPopup(market, m)))
+                  _NearbyLoadsOverlay(
+                    markers: market.nearby
+                        .where((m) => _showsRequestPopup(market, m))
+                        .toList(),
+                    collapsed: _requestsCollapsed,
+                    onToggleCollapsed: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _requestsCollapsed = !_requestsCollapsed);
+                    },
+                    onOpen: _openLoadDetails,
+                    // Hides the popup only; the load stays in Requests.
+                    onClose: (m) {
+                      HapticFeedback.lightImpact();
+                      market.dismissRequest(m.id);
+                    },
+                    onBid: (m) => m.load != null
+                        ? _openBidSheet(m.load!)
+                        : _fetchAndBid(m.id),
+                  ),
+                if (!isDriver &&
+                    _showDrivers &&
+                    market.nearby.any((m) => m.type == 'driver') &&
+                    !_isSearching)
+                  _NearbyDriversOverlay(
+                    markers: market.nearby
+                        .where((m) => m.type == 'driver')
+                        .toList(),
+                    onTap: (m) => _showMarkerDetails(m),
+                  ),
+                // The page runs behind the nav bar; keep the driver's live
+                // request cards above the whole footer, Home button included.
+                // (The shipper's panel handles this with its own SafeArea.)
+                if (isDriver)
+                  SizedBox(height: MediaQuery.of(context).padding.bottom + 6),
+                if (!isDriver)
+                  _ActionPanel(
+                    child: Column(
+                      children: [
+                        // No "select a load" card: the first open load is
+                        // picked automatically, and Request a truck opens
+                        // the picker if none is selected. Only say "no
+                        // loads" once the first fetch has actually come back
+                        // empty, so nothing flashes up at startup.
+                        if (!_isSearching &&
+                            _activeLoad == null &&
+                            _openLoadsFetched &&
+                            market.openLoads.isEmpty) ...[
+                          _NoLoadsPrompt(),
+                          const SizedBox(height: 16),
+                        ] else if (!_isSearching && _activeLoad != null) ...[
+                          _ActiveLoadBrief(
+                            load: _activeLoad!,
+                            collapsed: _activeBriefCollapsed,
+                            onToggleCollapsed: () {
+                              HapticFeedback.selectionClick();
+                              setState(
+                                () => _activeBriefCollapsed =
+                                    !_activeBriefCollapsed,
+                              );
+                            },
+                            onClear: () {
+                              setState(() {
+                                _activeLoad = null;
+                                _manualLoadSelection = true;
+                                _activeBids = [];
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        // Show drivers who have seen the request while searching
+                        if (_isSearching) ...[
+                          Builder(
+                            builder: (ctx) {
+                              final drivers = market.nearby
+                                  .where((m) => m.type == 'driver')
+                                  .toList();
+                              if (drivers.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8.0),
+                                child: Row(
+                                  children: [
+                                    const SizedBox(width: 8),
+                                    ...drivers.take(5).map((d) {
+                                      final match = RegExp(
+                                        r"@([A-Za-z0-9_]+)",
+                                      ).firstMatch(d.subtitle);
+                                      final initial =
+                                          match != null &&
+                                              (match.group(1) ?? '').isNotEmpty
+                                          ? (match.group(1)![0].toUpperCase())
+                                          : (d.title.isNotEmpty
+                                                ? d.title[0].toUpperCase()
+                                                : '?');
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6.0,
+                                        ),
+                                        child: CircleAvatar(
+                                          radius: 16,
+                                          child: Text(initial),
+                                        ),
+                                      );
+                                    }),
+                                    if (drivers.length > 5)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 8.0,
+                                        ),
+                                        child: CircleAvatar(
+                                          radius: 16,
+                                          child: Text('+${drivers.length - 5}'),
+                                        ),
+                                      ),
+                                    const Spacer(),
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        right: 12.0,
+                                      ),
+                                      child: Text(
+                                        '${drivers.length} drivers saw request',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: _Pal.of(context).muted,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _RequestTruckButton(
+                                isRequested: _isSearching,
+                                isLoading: market.loading,
+                                onPressed: () {
+                                  if (_isSearching) {
+                                    _stopSearching();
+                                  } else {
+                                    _startSearching();
+                                  }
+                                },
+                              ),
+                            ),
+                            // Edit the selected load before requesting.
+                            // Hidden while searching: drivers are already
+                            // looking at this version of the load.
+                            if (!_isSearching && _activeLoad != null) ...[
+                              const SizedBox(width: 10),
+                              _EditLoadButton(onTap: _editActiveLoad),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoLoadsPrompt extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final pal = _Pal.of(context);
+    return _PromptCard(
+      icon: Icons.post_add_rounded,
+      title: 'No active loads yet',
+      subtitle: 'Post a load to start searching for trucks.',
+      trailing: FilledButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PostLoadScreen()),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppTheme.amber,
+          foregroundColor: AppTheme.ink,
+          minimumSize: const Size(0, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+        child: const Text('Post'),
+      ),
+      iconColor: pal.muted,
+    );
+  }
+}
+
+/// Shared card for the prompts in the home action panel.
+class _PromptCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final Color? iconColor;
+  const _PromptCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = _Pal.of(context);
+    return Material(
+      color: pal.card,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: pal.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: pal.tint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: iconColor ?? pal.accent),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: pal.text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: pal.muted,
+                        fontSize: 13,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Theme-aware colours for the home screen cards. Dark mode gets a lifted
+/// surface, white text and a brighter green that reads well on dark grey.
+class _Pal {
+  final bool dark;
+  final Color text, muted, accent, card, border, tint, amberTint, chip;
+  const _Pal._({
+    required this.dark,
+    required this.text,
+    required this.muted,
+    required this.accent,
+    required this.card,
+    required this.border,
+    required this.tint,
+    required this.amberTint,
+    required this.chip,
+  });
+
+  factory _Pal.of(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    const darkAccent = Color(0xFF5DD3A8);
+    return dark
+        ? _Pal._(
+            dark: true,
+            text: Colors.white,
+            muted: Colors.white.withValues(alpha: 0.72),
+            accent: darkAccent,
+            card: AppTheme.darkSurfaceHigh,
+            border: darkAccent.withValues(alpha: 0.30),
+            tint: darkAccent.withValues(alpha: 0.16),
+            amberTint: AppTheme.amber.withValues(alpha: 0.18),
+            chip: Colors.white.withValues(alpha: 0.07),
+          )
+        : _Pal._(
+            dark: false,
+            text: AppTheme.ink,
+            muted: AppTheme.slate,
+            accent: AppTheme.teal,
+            card: AppTheme.tealSurface.withValues(alpha: 0.55),
+            border: AppTheme.teal.withValues(alpha: 0.15),
+            tint: AppTheme.teal.withValues(alpha: 0.12),
+            amberTint: Colors.orange.shade50,
+            chip: Colors.white,
+          );
+  }
+}
+
+class _ActiveLoadBrief extends StatelessWidget {
+  final Load load;
+  final VoidCallback onClear;
+
+  /// Folded down to just the header (title + Show), to free up the map.
+  final bool collapsed;
+  final VoidCallback onToggleCollapsed;
+  const _ActiveLoadBrief({
+    required this.load,
+    required this.onClear,
+    required this.collapsed,
+    required this.onToggleCollapsed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = _Pal.of(context);
+    final dark = pal.dark;
+    final primary = pal.text;
+    final secondary = pal.muted;
+    final accent = pal.accent;
+    // Slightly see-through so the map shows behind the card.
+    final cardBg = pal.card.withValues(alpha: 0.82);
+    final borderColor = pal.border;
+    final chipBg = pal.chip;
+
+    final details = <(IconData, String)>[
+      if (load.weightKg.trim().isNotEmpty)
+        (Icons.scale_outlined, '${load.weightKg} kg'),
+      if (load.requiredTruckType.trim().isNotEmpty)
+        (Icons.local_shipping_outlined, load.requiredTruckType),
+      if (load.pickupDate.trim().isNotEmpty)
+        (Icons.event_outlined, load.pickupDate),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: status label + clear button
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: dark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'ACTIVE REQUEST',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              // Hide / show the details.
+              TextButton.icon(
+                onPressed: onToggleCollapsed,
+                style: TextButton.styleFrom(
+                  foregroundColor: accent,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                iconAlignment: IconAlignment.end,
+                icon: Icon(
+                  collapsed
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                ),
+                label: Text(collapsed ? 'Show' : 'Hide'),
+              ),
+              IconButton(
+                onPressed: onClear,
+                tooltip: 'Clear',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 20, color: secondary),
+              ),
+            ],
+          ),
+          // Folded: just the load's name, so you still know what's selected.
+          if (collapsed)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, right: 4),
+              child: Text(
+                load.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: primary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: collapsed
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      // Title + budget
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              color: accent.withValues(
+                                alpha: dark ? 0.18 : 0.12,
+                              ),
+                              child: load.image != null
+                                  ? Image.network(
+                                      load.image!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => Icon(
+                                        Icons.inventory_2_rounded,
+                                        color: accent,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.inventory_2_rounded,
+                                      color: accent,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              load.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          if (load.budget != null) ...[
+                            const SizedBox(width: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'Budget',
+                                    style: TextStyle(
+                                      color: secondary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  Text(
+                                    '\$${load.budget}',
+                                    style: const TextStyle(
+                                      color: AppTheme.amber,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      // Route: origin → destination, stacked
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Row(
+                          children: [
+                            Column(
+                              children: [
+                                Icon(
+                                  Icons.radio_button_checked,
+                                  size: 14,
+                                  color: accent,
+                                ),
+                                Container(
+                                  width: 2,
+                                  height: 18,
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  color: secondary.withValues(alpha: 0.35),
+                                ),
+                                const Icon(
+                                  Icons.location_on,
+                                  size: 16,
+                                  color: AppTheme.amber,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _routeLine(
+                                    'From',
+                                    load.origin,
+                                    primary,
+                                    secondary,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _routeLine(
+                                    'To',
+                                    load.destination,
+                                    primary,
+                                    secondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (details.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final d in details)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: chipBg,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: dark
+                                        ? Colors.white12
+                                        : AppTheme.border(context),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(d.$1, size: 14, color: secondary),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      d.$2,
+                                      style: TextStyle(
+                                        color: primary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _routeLine(
+    String label,
+    String value,
+    Color primary,
+    Color secondary,
+  ) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 38,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: secondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value.isEmpty ? '—' : value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NearbyDriversOverlay extends StatelessWidget {
+  final List<NearbyMarker> markers;
+  final Function(NearbyMarker) onTap;
+  const _NearbyDriversOverlay({required this.markers, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 200,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Text(
+              'Available Trucks Nearby',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              scrollDirection: Axis.horizontal,
+              itemCount: markers.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => _NearbyDriverCard(
+                marker: markers[i],
+                onTap: () => onTap(markers[i]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NearbyDriverCard extends StatelessWidget {
+  final NearbyMarker marker;
+  final VoidCallback onTap;
+  const _NearbyDriverCard({required this.marker, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 240,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(
+            color: AppTheme.teal.withValues(alpha: 0.1),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (marker.image != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      marker.image!,
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                else
+                  CircleAvatar(
+                    backgroundColor: _Pal.of(context).tint,
+                    radius: 18,
+                    child: const Icon(
+                      Icons.local_shipping,
+                      color: AppTheme.teal,
+                      size: 20,
+                    ),
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        marker.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          RatingBadge(
+                            average: marker.ratingAvg,
+                            count: marker.ratingCount,
+                            size: 12,
+                            textColor: _Pal.of(context).text,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              marker.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _Pal.of(context).muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Row(
+              children: [
+                const Icon(
+                  Icons.near_me_rounded,
+                  size: 13,
+                  color: AppTheme.amber,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${formatKm(marker.distanceKm)} · '
+                  '${formatMinutes(estimateDriveMinutes(marker.distanceKm))} away',
+                  style: TextStyle(fontSize: 12, color: _Pal.of(context).text),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  'Tap to Request',
+                  style: TextStyle(
+                    color: AppTheme.teal,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: AppTheme.teal, size: 16),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NearbyLoadsOverlay extends StatelessWidget {
+  final List<NearbyMarker> markers;
+  final bool collapsed;
+  final VoidCallback onToggleCollapsed;
+  final void Function(NearbyMarker) onOpen;
+  final void Function(NearbyMarker) onBid;
+  final void Function(NearbyMarker) onClose;
+  const _NearbyLoadsOverlay({
+    required this.markers,
+    required this.collapsed,
+    required this.onToggleCollapsed,
+    required this.onOpen,
+    required this.onBid,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          alignment: Alignment.bottomCenter,
+          child: collapsed
+              ? const SizedBox(width: double.infinity)
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.42,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    itemCount: markers.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) => _NearbyLoadCard(
+                      marker: markers[i],
+                      onOpen: () => onOpen(markers[i]),
+                      onBid: () => onBid(markers[i]),
+                      onClose: () => onClose(markers[i]),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// "Live requests (3)" with a Hide / Show button.
+  Widget _header() {
+    final n = markers.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Material(
+          color: AppTheme.darkSurface.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            onTap: onToggleCollapsed,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _requestCoral.withValues(alpha: 0.5)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.bolt_rounded,
+                    size: 15,
+                    color: _requestCoral,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    n == 1 ? '1 live request' : '$n live requests',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    collapsed ? 'Show' : 'Hide',
+                    style: const TextStyle(
+                      color: _requestCoral,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Icon(
+                    collapsed
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: _requestCoral,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A shipper's live request, shown to online drivers on the home map.
+class _NearbyLoadCard extends StatelessWidget {
+  final NearbyMarker marker;
+  final VoidCallback onOpen;
+  final VoidCallback onBid;
+  final VoidCallback onClose;
+  const _NearbyLoadCard({
+    required this.marker,
+    required this.onOpen,
+    required this.onBid,
+    required this.onClose,
+  });
+
+  /// "$4,000" / "$850.50" -- or null when the shipper set no price.
+  static String? _price(String? raw) {
+    final v = double.tryParse(raw ?? '');
+    if (v == null || v <= 0) return null;
+    final whole = v == v.roundToDouble();
+    final s = whole ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+    final parts = s.split('.');
+    final digits = parts[0].replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    return '\$$digits${parts.length > 1 ? '.${parts[1]}' : ''}';
+  }
+
+  String? _pickup(Load l) {
+    final raw = l.pickupDate.trim();
+    if (raw.isEmpty) return null;
+    final d = DateTime.tryParse(raw);
+    if (d == null) return raw;
+    const m = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${d.day} ${m[d.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = _Pal.of(context);
+    final load = marker.load;
+    final title = load?.title ?? marker.title;
+    final image = marker.image ?? load?.image;
+    final shipper = load?.shipper;
+
+    final km = load?.estimatedDistanceKm;
+    final chips = <(IconData, String)>[
+      if (load != null && _pickup(load) != null)
+        (Icons.event_rounded, _pickup(load)!),
+      if (load != null && load.weightKg.trim().isNotEmpty)
+        (Icons.scale_rounded, '${load.weightKg} kg'),
+      if (load != null && load.requiredTruckType.trim().isNotEmpty)
+        (Icons.local_shipping_rounded, load.requiredTruckType),
+      if (km != null && km > 0)
+        (
+          Icons.straighten_rounded,
+          km >= 100
+              ? '${km.round()} km trip'
+              : '${km.toStringAsFixed(1)} km trip',
+        ),
+      if (load != null && load.isMultiStop)
+        (Icons.alt_route_rounded, '${load.stops.length} stops'),
+    ];
+
+    return Material(
+      // Slightly see-through so the map stays visible behind the card.
+      color: pal.card.withValues(alpha: 0.82),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.amber.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Live badge + distance from me
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.amber.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.bolt_rounded,
+                          size: 13,
+                          color: AppTheme.amber,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'LIVE REQUEST',
+                          style: TextStyle(
+                            color: AppTheme.amber,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.near_me_rounded, size: 13, color: pal.muted),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${formatKm(marker.distanceKm)} away · '
+                    '${formatMinutes(estimateDriveMinutes(marker.distanceKm))}',
+                    style: TextStyle(color: pal.muted, fontSize: 12),
+                  ),
+                  const SizedBox(width: 6),
+                  // Close this popup (the load stays in Requests).
+                  Tooltip(
+                    message: 'Hide',
+                    child: InkResponse(
+                      onTap: onClose,
+                      radius: 20,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: pal.muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Image, title, cargo, budget
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      color: pal.amberTint,
+                      child: image != null
+                          ? Image.network(
+                              image,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.inventory_2,
+                                color: AppTheme.amber,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.inventory_2,
+                              color: AppTheme.amber,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: pal.text,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            height: 1.25,
+                          ),
+                        ),
+                        if (load != null && load.cargoType.trim().isNotEmpty)
+                          Text(
+                            load.cargoType,
+                            style: TextStyle(color: pal.muted, fontSize: 12),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (load != null) ...[
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Price',
+                          style: TextStyle(color: pal.muted, fontSize: 11),
+                        ),
+                        if (_price(load.budget) != null)
+                          Text(
+                            _price(load.budget)!,
+                            style: const TextStyle(
+                              color: AppTheme.amber,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 20,
+                            ),
+                          )
+                        else
+                          // Older loads posted without a price.
+                          const Text(
+                            'Make an offer',
+                            style: TextStyle(
+                              color: AppTheme.amber,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Route
+              if (load != null)
+                Row(
+                  children: [
+                    Column(
+                      children: [
+                        Icon(
+                          Icons.radio_button_checked,
+                          size: 13,
+                          color: pal.accent,
+                        ),
+                        Container(
+                          width: 2,
+                          height: 14,
+                          margin: const EdgeInsets.symmetric(vertical: 2),
+                          color: pal.muted.withValues(alpha: 0.3),
+                        ),
+                        const Icon(
+                          Icons.location_on,
+                          size: 15,
+                          color: AppTheme.amber,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _line('From', load.origin, pal),
+                          const SizedBox(height: 8),
+                          _line('To', load.destination, pal),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  marker.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: pal.muted),
+                ),
+              if (chips.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final c in chips)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pal.chip,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(c.$1, size: 13, color: pal.muted),
+                            const SizedBox(width: 5),
+                            Text(
+                              c.$2,
+                              style: TextStyle(
+                                color: pal.text,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (shipper != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(Icons.person_rounded, size: 14, color: pal.muted),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        shipper.companyName?.trim().isNotEmpty == true
+                            ? shipper.companyName!
+                            : '@${shipper.username}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: pal.text, fontSize: 12),
+                      ),
+                    ),
+                    if (shipper.isVerified) ...[
+                      const SizedBox(width: 4),
+                      Icon(Icons.verified_rounded, size: 13, color: pal.accent),
+                    ],
+                    const Spacer(),
+                    Text(
+                      load!.bidCount == 1 ? '1 bid' : '${load.bidCount} bids',
+                      style: TextStyle(color: pal.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onOpen,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: pal.accent,
+                        side: BorderSide(
+                          color: pal.accent.withValues(alpha: 0.6),
+                        ),
+                        minimumSize: const Size(0, 42),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text('View details'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: onBid,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.teal,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(0, 42),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('Make offer'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _line(String label, String value, _Pal pal) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 38,
+          child: Text(label, style: TextStyle(color: pal.muted, fontSize: 12)),
+        ),
+        Expanded(
+          child: Text(
+            value.isEmpty ? '—' : value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: pal.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BidsOverlay extends StatelessWidget {
+  final List<Bid> bids;
+  final Function(Bid) onAccept;
+  final Function(Bid) onDecline;
+
+  /// "3.2 km away · 6 min to pickup" for a bid, or null if unknown.
+  final String? Function(Bid) awayText;
+  const _BidsOverlay({
+    required this.bids,
+    required this.onAccept,
+    required this.onDecline,
+    required this.awayText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 176,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              scrollDirection: Axis.horizontal,
+              itemCount: bids.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => _BidOfferCard(
+                bid: bids[i],
+                awayText: awayText(bids[i]),
+                onAccept: () => onAccept(bids[i]),
+                onDecline: () => onDecline(bids[i]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BidOfferCard extends StatelessWidget {
+  final Bid bid;
+  final String? awayText;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+  const _BidOfferCard({
+    required this.bid,
+    required this.onAccept,
+    required this.onDecline,
+    this.awayText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final d = bid.driver;
+    return Container(
+      width: 280,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppTheme.teal.withValues(alpha: 0.1),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: _Pal.of(context).tint,
+                child: Text(
+                  (d?.username ?? '?').characters.first.toUpperCase(),
+                  style: const TextStyle(
+                    color: AppTheme.teal,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '@${d?.username}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                    RatingBadge.fromText(
+                      d?.ratingAvg,
+                      d?.ratingCount,
+                      size: 12,
+                      textColor: _Pal.of(context).text,
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '\$${bid.price}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.teal,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                awayText != null
+                    ? Icons.near_me_rounded
+                    : Icons.location_off_rounded,
+                size: 14,
+                color: awayText != null
+                    ? AppTheme.amber
+                    : _Pal.of(context).muted,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  awayText ?? 'Location not shared',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: awayText != null
+                        ? _Pal.of(context).text
+                        : _Pal.of(context).muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Divider(height: 1, thickness: 0.5),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: onDecline,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 36),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text(
+                    'Decline',
+                    style: TextStyle(
+                      color: Colors.redAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: onAccept,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.teal,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(36),
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text(
+                    'Accept',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionPanel extends StatelessWidget {
+  final Widget child;
+  const _ActionPanel({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        // A little see-through, like the cards in it, so the map shows.
+        color: theme.colorScheme.surface.withValues(alpha: 0.80),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 30,
+            spreadRadius: 0,
+            offset: const Offset(0, -10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 14, bottom: 10),
+                width: 40,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                child: child,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RequestTruckButton extends StatefulWidget {
+  final VoidCallback onPressed;
+  final bool isLoading;
+  final bool isRequested;
+
+  const _RequestTruckButton({
+    required this.onPressed,
+    required this.isLoading,
+    required this.isRequested,
+  });
+
+  @override
+  State<_RequestTruckButton> createState() => _RequestTruckButtonState();
+}
+
+/// Soft red that reads clearly on the dark surface without glaring.
+const _cancelRed = Color(0xFFF08A8A);
+
+class _RequestTruckButtonState extends State<_RequestTruckButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.95,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _controller.forward(),
+      onTapUp: (_) => _controller.reverse(),
+      onTapCancel: () => _controller.reverse(),
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          height: 56,
+          decoration: BoxDecoration(
+            // Searching: a quiet outlined button, so cancelling reads as a
+            // deliberate secondary action rather than an alarm.
+            color: widget.isRequested
+                ? AppTheme.darkSurfaceHigh
+                : AppTheme.teal,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: widget.isRequested
+                  ? _cancelRed.withValues(alpha: 0.55)
+                  : AppTheme.teal,
+              width: 1.2,
+            ),
+            boxShadow: widget.isRequested
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: widget.isLoading ? null : widget.onPressed,
+              borderRadius: BorderRadius.circular(14),
+              splashColor: (widget.isRequested ? _cancelRed : Colors.white)
+                  .withValues(alpha: 0.12),
+              highlightColor: Colors.transparent,
+              child: Center(
+                child: widget.isLoading
+                    ? SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: widget.isRequested ? _cancelRed : Colors.white,
+                        ),
+                      )
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Row(
+                          key: ValueKey<bool>(widget.isRequested),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              widget.isRequested
+                                  ? Icons.close_rounded
+                                  : Icons.local_shipping_rounded,
+                              color: widget.isRequested
+                                  ? _cancelRed
+                                  : Colors.white,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              widget.isRequested
+                                  ? 'Cancel search'
+                                  : 'Request a truck',
+                              style: TextStyle(
+                                color: widget.isRequested
+                                    ? _cancelRed
+                                    : Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopCard extends StatelessWidget {
+  final bool isDriver;
+  final int count;
+  const _TopCard({required this.isDriver, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _Pal.of(context).tint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                isDriver ? Icons.inventory_2 : Icons.local_shipping,
+                color: AppTheme.teal,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isDriver ? 'Loads near you' : 'Trucks near you',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 17,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  Text(
+                    '$count available ${context.watch<MarketProvider>().searchRangeShort}',
+                    style: TextStyle(
+                      color: _Pal.of(context).muted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Applies the dark-map colour filter once to the whole tile layer, instead
+/// of wrapping every tile in its own ColorFiltered (one offscreen layer per
+/// tile, re-composited on every pan and location tick).
+Widget _darkTiles(BuildContext context, Widget tiles) {
+  final filter = AppTheme.mapColorFilter(context);
+  if (filter == null) return tiles;
+  return ColorFiltered(colorFilter: filter, child: tiles);
+}
+
+/// "You are here" marker with ripples that spread out and fade, always on.
+/// Sized in screen pixels so it looks the same at any zoom. When searching or
+/// online the ripples turn amber, go a little faster and reach further.
+class _MyLocationMarker extends StatefulWidget {
+  static const double size = 170;
+  final bool active;
+  const _MyLocationMarker({required this.active});
+
+  @override
+  State<_MyLocationMarker> createState() => _MyLocationMarkerState();
+}
+
+class _MyLocationMarkerState extends State<_MyLocationMarker>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  Duration get _period => widget.active
+      ? const Duration(milliseconds: 2400)
+      : const Duration(milliseconds: 3600);
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: _period,
+      // Keep rippling even if the phone's "remove animations" setting is on.
+      animationBehavior: AnimationBehavior.preserve,
+    )..repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MyLocationMarker old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) {
+      // Keep the current phase so the change doesn't visibly jump.
+      final t = _c.value;
+      _c.duration = _period;
+      // Order matters: setting value stops the controller, so set the phase
+      // first and then repeat from it. (The other way round froze the ripples
+      // whenever you went online or started searching.)
+      _c.value = t;
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.active ? AppTheme.amber : const Color(0xFF5DD3A8);
+    return IgnorePointer(
+      // Only the dot should feel tappable; ripples must not block the map.
+      ignoring: true,
+      child: RepaintBoundary(
+        // Ripples repaint every frame; keep that repaint confined here.
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: const Size.square(_MyLocationMarker.size),
+              painter: _RipplePainter(
+                progress: _c,
+                color: color,
+                reach: widget.active ? 1.0 : 0.9,
+              ),
+            ),
+            // Soft halo under the dot
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: 0.22),
+              ),
+            ),
+            // The dot itself
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: widget.active ? AppTheme.amber : AppTheme.tealLight,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RipplePainter extends CustomPainter {
+  final Animation<double> progress;
+  final Color color;
+
+  /// Fraction of the marker radius the outermost ripple reaches.
+  final double reach;
+  static const int rings = 3;
+
+  _RipplePainter({
+    required this.progress,
+    required this.color,
+    required this.reach,
+  }) : super(repaint: progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    const minR = 12.0;
+    final maxR = size.width / 2 * reach;
+    for (var i = 0; i < rings; i++) {
+      // Stagger the rings evenly so one is always on its way out.
+      final t = (progress.value + i / rings) % 1.0;
+      final eased = Curves.easeOutCubic.transform(t);
+      final r = minR + (maxR - minR) * eased;
+      final fade = (1 - t) * (1 - t);
+
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()..color = color.withValues(alpha: 0.16 * fade),
+      );
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = color.withValues(alpha: 0.65 * fade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RipplePainter old) =>
+      old.color != color || old.reach != reach || old.progress != progress;
+}
+
+/// Shown on the driver's home map while they're on a trip, in place of live
+/// requests (a driver takes one load at a time).
+class _ActiveTripCard extends StatelessWidget {
+  final Trip trip;
+  final VoidCallback onOpen;
+  const _ActiveTripCard({required this.trip, required this.onOpen});
+
+  static const _green = Color(0xFF5DD3A8);
+
+  String get _step {
+    switch (trip.status) {
+      case 'assigned':
+        return 'Head to the pickup';
+      case 'picked_up':
+        return 'Cargo picked up';
+      case 'in_transit':
+        return 'Delivering';
+      default:
+        return 'On a trip';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final load = trip.load;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: AppTheme.darkSurface,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _green.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _green.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'YOUR TRIP',
+                        style: TextStyle(
+                          color: _green,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _step,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  load?.title ?? 'Trip #${trip.id}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (load != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.inventory_2_rounded,
+                        size: 14,
+                        color: AppTheme.amber,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          load.origin,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.flag_rounded, size: 14, color: _green),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          load.destination,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Finish this trip to take new loads.',
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: onOpen,
+                      icon: const Icon(Icons.navigation_rounded, size: 18),
+                      label: const Text('Open trip'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.teal,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Map pin: a round badge (truck / load) with a small label under it
+/// ("3.2 km · 6 min", or "$120 · 6 min" for a driver who sent an offer).
+class _LabeledPin extends StatelessWidget {
+  final double size;
+  final Color color;
+  final IconData icon;
+  final String? image;
+  final String? label;
+  final bool highlighted;
+  final VoidCallback? onTap;
+
+  /// When set, rings ripple out from the badge in this colour.
+  final Color? ripple;
+
+  const _LabeledPin({
+    required this.size,
+    required this.color,
+    required this.icon,
+    this.image,
+    this.label,
+    this.highlighted = false,
+    this.onTap,
+    this.ripple,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Fixed to the badge's size. The column above gives unbounded
+          // height, and an OverflowBox fills whatever it's given, so without
+          // this the ripple box became infinitely tall (NaN offsets).
+          SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                if (ripple != null)
+                  // Wider than the pin: centred on it, spilling outside.
+                  OverflowBox(
+                    minWidth: _PinRipple.size,
+                    maxWidth: _PinRipple.size,
+                    minHeight: _PinRipple.size,
+                    maxHeight: _PinRipple.size,
+                    child: _PinRipple(color: ripple!),
+                  ),
+                _badge(),
+              ],
+            ),
+          ),
+          if (label != null) ...[const SizedBox(height: 4), _labelChip()],
+        ],
+      ),
+    );
+  }
+
+  Widget _badge() {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppTheme.darkSurface,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: highlighted ? 3 : 2),
+        boxShadow: [
+          if (highlighted)
+            BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 12),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: image != null
+          ? Image.network(
+              image!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Icon(icon, color: color, size: 20),
+            )
+          : Icon(icon, color: color, size: 20),
+    );
+  }
+
+  Widget _labelChip() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? AppTheme.amber
+            : AppTheme.darkSurface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: highlighted ? AppTheme.amber : AppTheme.darkBorder,
+        ),
+      ),
+      child: Text(
+        label!,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: highlighted ? AppTheme.ink : Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Colour of the ripples on shippers' live requests (driver map).
+const _requestCoral = Color(0xFFFF7A59);
+
+/// Rings spreading out from a map pin and fading. Same look as the
+/// driver's own location ripple, in a different colour.
+class _PinRipple extends StatefulWidget {
+  static const double size = 112;
+  final Color color;
+  const _PinRipple({required this.color});
+
+  @override
+  State<_PinRipple> createState() => _PinRippleState();
+}
+
+class _PinRippleState extends State<_PinRipple>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+    // Keep rippling even with the phone's "remove animations" setting on.
+    animationBehavior: AnimationBehavior.preserve,
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // No RepaintBoundary: the pin moves with the map, so a separate layer
+    // gets re-placed every frame anyway (Flutter flagged it as ineffective).
+    return IgnorePointer(
+      child: CustomPaint(
+        size: const Size.square(_PinRipple.size),
+        painter: _RipplePainter(progress: _c, color: widget.color, reach: 1),
+      ),
+    );
+  }
+}
+
+/// The shipper's selected pickup point.
+class _PickupPin extends StatelessWidget {
+  const _PickupPin();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.amber,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: const Icon(
+        Icons.inventory_2_rounded,
+        size: 17,
+        color: AppTheme.ink,
+      ),
+    );
+  }
+}
+
+/// Driver map: shows how many live requests there are and opens the list of
+/// their locations.
+class _LoadsFab extends StatelessWidget {
+  final int count;
+  final bool active;
+  final VoidCallback onTap;
+  const _LoadsFab({
+    required this.count,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Load locations, $count',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: active
+                ? _requestCoral
+                : AppTheme.darkSurface.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(14),
+            elevation: 6,
+            shadowColor: Colors.black54,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: active
+                        ? _requestCoral
+                        : _requestCoral.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Icon(
+                  active ? Icons.close_rounded : Icons.inventory_2_rounded,
+                  color: active ? AppTheme.ink : _requestCoral,
+                ),
+              ),
+            ),
+          ),
+          if (count > 0 && !active)
+            Positioned(
+              right: -6,
+              top: -6,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _requestCoral,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.darkBg, width: 2),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A floating row of tappable load locations (nearest first). Tap one to
+/// fly to it, tap it again to open the load.
+class _LoadLocationsBar extends StatelessWidget {
+  final List<NearbyMarker> loads;
+  final int? selectedId;
+  final void Function(NearbyMarker) onSelect;
+  final VoidCallback onShowAll;
+
+  const _LoadLocationsBar({
+    required this.loads,
+    required this.selectedId,
+    required this.onSelect,
+    required this.onShowAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (loads.isEmpty) {
+      return Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppTheme.darkSurface.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.darkBorder),
+          ),
+          child: const Text(
+            'No load requests near you right now',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: 58,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: loads.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          if (i == 0) {
+            return _chip(
+              selected: false,
+              onTap: onShowAll,
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.zoom_out_map_rounded,
+                    size: 18,
+                    color: _requestCoral,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'All',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final m = loads[i - 1];
+          final selected = m.id == selectedId;
+          final place = m.load?.origin.trim().isNotEmpty == true
+              ? m.load!.origin
+              : m.title;
+          return _chip(
+            selected: selected,
+            onTap: () => onSelect(m),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.location_on_rounded,
+                  size: 20,
+                  color: selected ? AppTheme.ink : _requestCoral,
+                ),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 150),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        place,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected ? AppTheme.ink : Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Text(
+                        selected
+                            ? 'Tap again to open'
+                            : '${formatKm(m.distanceKm)} · '
+                                  '${formatMinutes(estimateDriveMinutes(m.distanceKm))}',
+                        style: TextStyle(
+                          color: selected
+                              ? AppTheme.ink.withValues(alpha: 0.8)
+                              : Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, color: AppTheme.ink),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip({
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget child,
+  }) {
+    return Material(
+      color: selected
+          ? _requestCoral
+          : AppTheme.darkSurface.withValues(alpha: 0.96),
+      borderRadius: BorderRadius.circular(16),
+      elevation: 6,
+      shadowColor: Colors.black54,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected
+                  ? _requestCoral
+                  : _requestCoral.withValues(alpha: 0.35),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Square pen button beside "Request a truck": edit the selected load.
+class _EditLoadButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _EditLoadButton({required this.onTap});
+
+  static const _green = Color(0xFF5DD3A8);
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Edit load',
+      child: Material(
+        color: AppTheme.darkSurfaceHigh,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _green.withValues(alpha: 0.5)),
+            ),
+            child: const Icon(Icons.edit_rounded, color: _green, size: 24),
+          ),
+        ),
+      ),
+    );
+  }
+}

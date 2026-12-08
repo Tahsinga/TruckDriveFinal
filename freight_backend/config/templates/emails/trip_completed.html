@@ -1,0 +1,11 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Load delivered{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#1b5e20;">Delivered!</h2>
+<p>Hi {{ shipper_name }},</p>
+<p>Your load <strong>#{{ load_id }}</strong> has been delivered.</p>
+{% if proof_url %}
+<p><a href="{{ proof_url }}" style="color:#1b5e20;">View proof of delivery</a></p>
+{% endif %}
+<p>— The TruckRequest Team</p>
+{% endblock %}

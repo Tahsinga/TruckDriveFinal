@@ -1,0 +1,7 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Payment released{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#1b5e20;">You've been paid, {{ driver_name }}!</h2>
+<p><strong>{{ currency }} {{ amount }}</strong> has been released to you for load <strong>#{{ load_id }}</strong>.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

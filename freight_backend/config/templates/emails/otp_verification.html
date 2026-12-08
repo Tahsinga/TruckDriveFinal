@@ -1,0 +1,10 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Your verification code{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#1b5e20;">Your verification code</h2>
+<p>Hi {{ user_name }},</p>
+<p>Use the code below to verify your account:</p>
+<p style="text-align:center; margin:24px 0; font-size:32px; font-weight:bold; letter-spacing:6px; color:#1b5e20;">{{ otp_code }}</p>
+<p>This code will expire in 10 minutes. If you didn't request this, please ignore this email.</p>
+<p>— The TruckRequest Team</p>
+{% endblock %}

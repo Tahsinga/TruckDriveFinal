@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches AppTheme.darkBg so there is no white flash before / behind Flutter. -->
+    <color name="app_dark_bg">#0F1512</color>
+</resources>
