@@ -11,7 +11,6 @@ import 'providers/call_signal_provider.dart';
 import 'providers/market_provider.dart';
 import 'providers/messaging_provider.dart';
 import 'providers/notification_provider.dart';
-import 'providers/theme_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/register_screen.dart';
@@ -27,9 +26,16 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await PushNotificationService.bootstrapFirebase();
-
-  await NotificationService.init();
+  // Neither may hold up the first frame: if one hangs (it can when Android
+  // restarts the app in the background), the user only sees a black window.
+  await PushNotificationService.bootstrapFirebase().timeout(
+    const Duration(seconds: 5),
+    onTimeout: () {},
+  );
+  await NotificationService.init().timeout(
+    const Duration(seconds: 5),
+    onTimeout: () {},
+  );
   NotificationService.onNotificationTap =
       PushNotificationService.handleNotificationTapPayload;
   runApp(const FreightApp());
@@ -37,7 +43,9 @@ void main() async {
   // Ask for permissions after the first frame. Awaiting these before runApp
   // left the user staring at a blank native window (and on Android 11+ the
   // "Allow all the time" request opens system settings) until they answered.
-  WidgetsBinding.instance.addPostFrameCallback((_) => _requestStartupPermissions());
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => _requestStartupPermissions(),
+  );
 }
 
 Future<void> _requestStartupPermissions() async {
@@ -60,27 +68,21 @@ class FreightApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => MessagingProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
         ChangeNotifierProvider(create: (_) => CallSignalProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, child) {
-          return MaterialApp(
-            navigatorKey: navigatorKey,
-            debugShowCheckedModeBanner: false,
-            title: 'innTruck',
-            // The app is dark-mode only.
-            theme: AppTheme.dark(themeProvider.primaryColor),
-            darkTheme: AppTheme.dark(themeProvider.primaryColor),
-            themeMode: ThemeMode.dark,
-            routes: {
-              '/login': (_) => const LoginScreen(),
-              '/register': (_) => const RegisterScreen(),
-              '/verify-email': (_) => const VerifyEmailScreen(),
-              '/forgot-password': (_) => const ForgotPasswordScreen(),
-            },
-            home: const _Root(),
-          );
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        debugShowCheckedModeBanner: false,
+        title: 'innTruck',
+        // The app is dark-mode only.
+        theme: AppTheme.dark(AppTheme.lime),
+        themeMode: ThemeMode.dark,
+        routes: {
+          '/login': (_) => const LoginScreen(),
+          '/register': (_) => const RegisterScreen(),
+          '/verify-email': (_) => const VerifyEmailScreen(),
+          '/forgot-password': (_) => const ForgotPasswordScreen(),
         },
+        home: const _Root(),
       ),
     );
   }
@@ -194,7 +196,8 @@ class _RootState extends State<_Root> {
         opaque: true,
         transitionDuration: const Duration(milliseconds: 250),
         pageBuilder: (_, _, _) => IncomingCallScreen(invite: invite),
-        transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+        transitionsBuilder: (_, anim, _, child) =>
+            FadeTransition(opacity: anim, child: child),
       ),
     );
 
@@ -214,7 +217,8 @@ class _RootState extends State<_Root> {
         // Fade straight from the incoming screen into the call.
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 200),
-          transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+          transitionsBuilder: (_, anim, _, child) =>
+              FadeTransition(opacity: anim, child: child),
           pageBuilder: (_, _, _) => LiveVoiceCallScreen(
             targetUserId: invite.fromUserId,
             targetLabel: invite.fromUserName,

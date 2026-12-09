@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/truck_types.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import 'add_vehicle_screen.dart';
@@ -33,7 +34,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
             expandedHeight: 120.0,
             floating: false,
             pinned: true,
-            backgroundColor: AppTheme.teal,
+            backgroundColor: AppTheme.darkBg,
             elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -42,19 +43,10 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
             flexibleSpace: FlexibleSpaceBar(
               title: const Text(
                 'My Fleet',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontFamily: 'Archivo', color: Colors.white, fontWeight: FontWeight.w800),
               ),
               background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppTheme.teal, AppTheme.tealLight],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
+                decoration: AppTheme.photoHeader('login'),
               ),
             ),
           ),
@@ -76,7 +68,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                     onPressed: () => market.fetchVehicles(),
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: const Text('Refresh'),
-                    style: TextButton.styleFrom(foregroundColor: AppTheme.teal),
+                    style: TextButton.styleFrom(foregroundColor: AppTheme.lime),
                   ),
                 ],
               ),
@@ -84,7 +76,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
           ),
           if (market.loading && market.vehicles.isEmpty)
             const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator(color: AppTheme.teal)),
+              child: Center(child: CircularProgressIndicator(color: AppTheme.lime)),
             )
           else if (market.vehicles.isEmpty)
             SliverFillRemaining(
@@ -138,8 +130,8 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppTheme.teal,
-        foregroundColor: Colors.white,
+        backgroundColor: AppTheme.lime,
+        foregroundColor: AppTheme.ink,
         elevation: 4,
         onPressed: () => Navigator.push(
           context,
@@ -198,7 +190,7 @@ class _VehicleCard extends StatelessWidget {
                       color: AppTheme.surfaceHigh(context),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(Icons.local_shipping_rounded, color: AppTheme.teal),
+                    child: const Icon(Icons.local_shipping_rounded, color: AppTheme.lime),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -219,7 +211,7 @@ class _VehicleCard extends StatelessWidget {
                             Text(
                               v.plateNumber,
                               style: const TextStyle(
-                                color: AppTheme.teal,
+                                color: AppTheme.lime,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.5,
                               ),
@@ -228,7 +220,7 @@ class _VehicleCard extends StatelessWidget {
                             Text('•', style: TextStyle(color: AppTheme.secondaryText(context))),
                             const SizedBox(width: 8),
                             Text(
-                              '${v.capacityTonnes}t · ${v.truckType}',
+                              '${v.capacityTonnes}t · ${truckTypeLabel(v.truckType)}',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: AppTheme.secondaryText(context),

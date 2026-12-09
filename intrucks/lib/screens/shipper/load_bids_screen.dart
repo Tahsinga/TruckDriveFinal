@@ -114,13 +114,13 @@ class _LoadBidsScreenState extends State<LoadBidsScreen> {
                           errorBuilder: (_, _, _) => const Icon(
                             Icons.inventory_2_outlined,
                             size: 20,
-                            color: AppTheme.teal,
+                            color: AppTheme.lime,
                           ),
                         )
                       : const Icon(
                           Icons.inventory_2_outlined,
                           size: 20,
-                          color: AppTheme.teal,
+                          color: AppTheme.lime,
                         ),
                 ),
                 const SizedBox(width: 12),
@@ -139,7 +139,7 @@ class _LoadBidsScreenState extends State<LoadBidsScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        '${load.origin} → ${load.destination}',
+                        '${load.originCity} → ${load.destinationCity}',
                         style: TextStyle(
                           fontSize: 11,
                           color: AppTheme.secondaryText(context),
@@ -179,7 +179,7 @@ class _LoadBidsScreenState extends State<LoadBidsScreen> {
                     child: Icon(
                       Icons.gavel_outlined,
                       size: 48,
-                      color: AppTheme.teal.withValues(alpha: 0.4),
+                      color: AppTheme.lime.withValues(alpha: 0.4),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -277,7 +277,7 @@ class _BidCard extends StatelessWidget {
                           '\$${bid.price}',
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
-                            color: AppTheme.teal,
+                            color: AppTheme.lime,
                             fontSize: 17,
                           ),
                         ),
@@ -318,7 +318,7 @@ class _BidCard extends StatelessWidget {
                       Text(
                         'Truck: ${v.make} ${v.model} (${v.plateNumber}) · ${v.capacityTonnes}t',
                         style: const TextStyle(
-                          color: AppTheme.teal,
+                          color: AppTheme.lime,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -346,7 +346,7 @@ class _BidCard extends StatelessWidget {
                       onPressed: onAccept,
                       icon: const Icon(
                         Icons.check_circle,
-                        color: AppTheme.teal,
+                        color: AppTheme.lime,
                         size: 24,
                       ),
                       visualDensity: VisualDensity.compact,
@@ -361,7 +361,7 @@ class _BidCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
-                    color: AppTheme.teal,
+                    color: AppTheme.lime,
                   ),
                 ),
             ],

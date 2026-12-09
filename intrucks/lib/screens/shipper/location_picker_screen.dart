@@ -9,7 +9,7 @@ import '../../core/travel.dart';
 import '../../services/route_service.dart';
 
 const _pickupColor = AppTheme.amber;
-const _dropoffColor = Color(0xFF5DD3A8);
+const _dropoffColor = AppTheme.lime;
 
 /// Pick a pickup or drop-off point on the map. While choosing, the whole
 /// trip is shown: pickup pin → road route → drop-off pin, with distance and
@@ -17,6 +17,9 @@ const _dropoffColor = Color(0xFF5DD3A8);
 class LocationPickerScreen extends StatefulWidget {
   final String title;
   final LatLng? initialLocation;
+
+  /// Where to open the map when nothing is picked yet.
+  final LatLng? cityCenter;
 
   /// The other end of the trip (drop-off when picking the pickup, and the
   /// other way round), if it's already set.
@@ -30,6 +33,7 @@ class LocationPickerScreen extends StatefulWidget {
     super.key,
     required this.title,
     this.initialLocation,
+    this.cityCenter,
     this.fixedPoint,
     this.isPickup = true,
   });
@@ -53,7 +57,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialLocation;
-    if (widget.initialLocation == null && widget.fixedPoint == null) {
+    if (widget.initialLocation == null && widget.cityCenter == null && widget.fixedPoint == null) {
       _locateMe();
     }
     _updateRoute();
@@ -143,8 +147,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   mapController: _mapController,
                   options: MapOptions(
                     backgroundColor: AppTheme.darkBg,
-                    initialCenter: _selected ?? widget.fixedPoint ?? _fallback,
-                    initialZoom: 15.5,
+                    initialCenter: _selected ?? widget.cityCenter ?? widget.fixedPoint ?? _fallback,
+                    initialZoom: _selected == null && widget.cityCenter != null ? 12.5 : 15.5,
                     // Open showing the whole trip when both ends are known.
                     initialCameraFit: both.length == 2 && both[0] != both[1]
                         ? CameraFit.coordinates(
@@ -403,11 +407,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 icon: const Icon(Icons.check_rounded),
                 label: Text('Confirm ${widget.isPickup ? 'pickup' : 'drop-off'}'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.teal,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppTheme.lime,
+                  foregroundColor: AppTheme.ink,
                   minimumSize: const Size.fromHeight(52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
             ],

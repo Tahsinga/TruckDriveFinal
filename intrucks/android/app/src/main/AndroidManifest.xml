@@ -60,6 +60,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Draw with OpenGL rather than Vulkan. On many phones Vulkan loses
+             the picture when the app comes back from the background, which
+             left a black screen. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.ImpellerBackend"
+            android:value="opengles" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

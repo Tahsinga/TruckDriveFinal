@@ -1,6 +1,8 @@
 /// Plain data models mapping the Django REST API JSON.
 library;
 
+import '../core/cities.dart';
+
 class AppUser {
   final int id;
   final String username;
@@ -170,6 +172,10 @@ class Load {
   final AppUser? shipper;
   final List<LoadStop> stops;
   final bool isMultiStop;
+
+  /// City only, for short "From → To" lines.
+  String get originCity => placeCity(origin);
+  String get destinationCity => placeCity(destination);
 
   Load({
     required this.id,

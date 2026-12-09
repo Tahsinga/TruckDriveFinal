@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +5,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
+import '../widgets/home_nav_bar.dart';
 import '../widgets/rate_sheet.dart';
 import 'calling_screen.dart';
 import 'driver/browse_loads_screen.dart';
@@ -168,13 +167,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.background(context),
-      // Let pages (the map especially) show through around the bar's notch.
+      // Let pages (the map especially) show through around the floating bar.
       // Pages get the bar's height as bottom padding via MediaQuery.
       extendBody: true,
       body: IndexedStack(index: _index, children: pages),
       floatingActionButton: (isShipper && _index == 1)
           ? FloatingActionButton.extended(
-              backgroundColor: AppTheme.amber,
+              backgroundColor: AppTheme.lime,
               foregroundColor: AppTheme.ink,
               elevation: 4,
               shape: RoundedRectangleBorder(
@@ -198,380 +197,48 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: driverOnline,
         builder: (context, online, _) {
-          // The bar's top edge is a status line, green or red:
+          // The bar's outline is green or red:
           //  - drivers: online (sharing location) and connected;
           //  - shippers: connected to the server, so offers and trip
           //    updates arrive live.
           final connected = context.watch<NotificationProvider>().isConnected;
           final ok = isShipper ? connected : (online && connected);
-          final status = ok ? _statusGreen : _statusRed;
-          return _NotchedNavBar(
-            index: _index,
-            onSelect: (i) {
-              setState(() => _index = i);
-              if (i == 2) {
-                _refreshUnread(); // Me tab holds the Messages badge
-                context.read<AuthProvider>().refreshMe(); // latest rating
-              }
-            },
-            leftIcon: isShipper ? Icons.inventory_2_outlined : Icons.explore_outlined,
-            leftActiveIcon: isShipper ? Icons.inventory_2 : Icons.explore,
-            leftLabel: isShipper ? 'My Loads' : 'Requests',
-            statusColor: status,
-            statusLabel: isShipper
-                ? (ok ? 'Connected' : 'No connection')
-                : (ok ? 'You are online' : 'You are offline'),
+          // Left to right on the bar: loads, Home, Me.
+          const order = [1, 0, 2];
+          return ValueListenableBuilder<int>(
+            valueListenable: chatUnreadTotal,
+            builder: (context, unread, _) => HomeNavBar(
+              items: [
+                isShipper
+                    ? const HomeNavItem(Icons.inventory_2_outlined, Icons.inventory_2, 'My Loads')
+                    : const HomeNavItem(Icons.explore_outlined, Icons.explore, 'Requests'),
+                const HomeNavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+                HomeNavItem(
+                  Icons.person_outline_rounded,
+                  Icons.person_rounded,
+                  'Me',
+                  badge: unread,
+                ),
+              ],
+              selected: order.indexOf(_index),
+              onSelect: (tab) {
+                final i = order[tab];
+                setState(() => _index = i);
+                if (i == 2) {
+                  _refreshUnread(); // Me tab holds the Messages badge
+                  context.read<AuthProvider>().refreshMe(); // latest rating
+                }
+              },
+              online: ok,
+              statusLabel: isShipper
+                  ? (ok ? 'Connected' : 'No connection')
+                  : (ok ? 'You are online' : 'You are offline'),
+            ),
           );
         },
       ),
     );
   }
-}
-
-/// Bottom bar with a smooth circular notch in the middle, cradling a large
-/// raised Home button. Index 0 = Home (map), 1 = left tab, 2 = Me.
-const _statusGreen = Color(0xFF2ECC71);
-const _statusRed = Color(0xFFE5484D);
-
-class _NotchedNavBar extends StatelessWidget {
-  final int index;
-  final Color? statusColor;
-  final String? statusLabel;
-  final ValueChanged<int> onSelect;
-  final IconData leftIcon;
-  final IconData leftActiveIcon;
-  final String leftLabel;
-
-  const _NotchedNavBar({
-    required this.index,
-    required this.onSelect,
-    required this.leftIcon,
-    required this.leftActiveIcon,
-    required this.leftLabel,
-    this.statusColor,
-    this.statusLabel,
-  });
-
-  static const double _barHeight = 66;
-  static const double _button = 72;
-  // Space above the bar for the raised button and the status arc over it.
-  static const double _overhang = 46;
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
-    final homeActive = index == 0;
-
-    return SizedBox(
-      height: _overhang + _barHeight + bottomInset,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // The bar, with the notch cut out of its top edge.
-          Positioned.fill(
-            top: _overhang,
-            child: CustomPaint(
-              painter: _NotchedBarPainter(
-                notchCenterX: MediaQuery.of(context).size.width / 2,
-                notchRadius: _button / 2 + 7,
-                // The status line (drivers) replaces the plain hairline.
-                hairline: statusColor == null,
-              ),
-            ),
-          ),
-          // Side tabs + Home label
-          Positioned(
-            left: 0,
-            right: 0,
-            top: _overhang,
-            height: _barHeight,
-            child: Row(
-              children: [
-                _NavTab(
-                  icon: leftIcon,
-                  activeIcon: leftActiveIcon,
-                  label: leftLabel,
-                  active: index == 1,
-                  onTap: () => onSelect(1),
-                ),
-                SizedBox(
-                  width: _button + 28,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 200),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: homeActive ? _NavTab.activeColor : Colors.white60,
-                        ),
-                        child: const Text('Home'),
-                      ),
-                    ),
-                  ),
-                ),
-                _NavTab(
-                  icon: Icons.person_outline_rounded,
-                  activeIcon: Icons.person_rounded,
-                  label: 'Me',
-                  active: index == 2,
-                  onTap: () => onSelect(2),
-                ),
-              ],
-            ),
-          ),
-          // Big round Home button sitting in the notch
-          Positioned(
-            top: _overhang - _button / 2 - 2,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Semantics(
-                button: true,
-                selected: homeActive,
-                label: 'Home',
-                child: GestureDetector(
-                  onTap: () => onSelect(0),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    width: _button,
-                    height: _button,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: homeActive
-                            ? const [Color(0xFFF7B955), AppTheme.amber]
-                            : const [AppTheme.tealLight, AppTheme.teal],
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (homeActive ? AppTheme.amber : AppTheme.teal)
-                              .withValues(alpha: 0.45),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      homeActive ? Icons.home_rounded : Icons.home_outlined,
-                      size: 34,
-                      color: homeActive ? AppTheme.ink : Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Driver status line: across the top of the bar and arching over
-          // the Home button. Painted last so it sits above the button.
-          if (statusColor != null)
-            Positioned.fill(
-              top: _overhang,
-              child: IgnorePointer(
-                child: Semantics(
-                  label: statusLabel,
-                  child: TweenAnimationBuilder<Color?>(
-                    // Fade between green and red instead of snapping.
-                    tween: ColorTween(end: statusColor),
-                    duration: const Duration(milliseconds: 400),
-                    builder: (context, color, _) => CustomPaint(
-                      painter: _StatusLinePainter(
-                        centerX: MediaQuery.of(context).size.width / 2,
-                        // Button centre, relative to the bar's top edge.
-                        centerY: -2,
-                        radius: _button / 2 + 5,
-                        color: color ?? statusColor!,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavTab extends StatelessWidget {
-  static const activeColor = Color(0xFF5DD3A8);
-
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _NavTab({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? activeColor : Colors.white60;
-    return Expanded(
-      child: InkResponse(
-        onTap: onTap,
-        radius: 40,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: active ? activeColor.withValues(alpha: 0.16) : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(active ? activeIcon : icon, color: color, size: 24),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: color,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NotchedBarPainter extends CustomPainter {
-  final double notchCenterX;
-  final double notchRadius;
-
-  /// Draw a faint hairline along the top edge (off when the driver status
-  /// line is shown instead).
-  final bool hairline;
-
-  _NotchedBarPainter({
-    required this.notchCenterX,
-    required this.notchRadius,
-    this.hairline = true,
-  });
-
-  Path _shape(Size size) {
-    final host = Rect.fromLTWH(0, 0, size.width, size.height);
-    final guest = Rect.fromCircle(center: Offset(notchCenterX, 0), radius: notchRadius);
-    return const CircularNotchedRectangle().getOuterPath(host, guest);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = _shape(size);
-    canvas.drawShadow(path, Colors.black, 10, false);
-    canvas.drawPath(path, Paint()..color = AppTheme.darkSurface);
-
-    // Top edge only, following the curve around the notch. The notched
-    // outline starts at the top-left and runs along the top first, then
-    // down the right side, along the bottom and up the left; so the top
-    // edge is its first (total - 2*height - width) of length.
-    final metric = path.computeMetrics().first;
-    final topLen = metric.length - 2 * size.height - size.width;
-    final edge = metric.extractPath(0, topLen);
-
-    if (hairline) {
-      canvas.drawPath(
-        edge,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = Colors.white.withValues(alpha: 0.08),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _NotchedBarPainter old) =>
-      old.notchCenterX != notchCenterX ||
-      old.notchRadius != notchRadius ||
-      old.hairline != hairline;
-}
-
-/// The driver's online/offline line: straight along the bar's top edge,
-/// rising in an arc over the Home button, then straight to the other side.
-class _StatusLinePainter extends CustomPainter {
-  final double centerX;
-  final double centerY;
-  final double radius;
-  final Color color;
-
-  _StatusLinePainter({
-    required this.centerX,
-    required this.centerY,
-    required this.radius,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Where the circle around the button crosses the bar's top edge (y = 0).
-    final dy = -centerY;
-    final dx = math.sqrt(math.max(0, radius * radius - dy * dy));
-    final start = math.atan2(dy, -dx); // left crossing
-    final end = math.atan2(dy, dx); // right crossing
-    // Sweep clockwise from the left crossing over the top to the right one.
-    final sweep = (2 * math.pi + end) - start;
-
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(centerX - dx, 0)
-      ..arcTo(
-        Rect.fromCircle(center: Offset(centerX, centerY), radius: radius),
-        start,
-        sweep,
-        false,
-      )
-      ..lineTo(size.width, 0)
-      // Lower arc, under the button, closing the ring around it.
-      ..addArc(
-        Rect.fromCircle(center: Offset(centerX, centerY), radius: radius),
-        end,
-        start - end,
-      );
-
-    // Soft glow, then the solid line on top.
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..color = color.withValues(alpha: 0.35)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _StatusLinePainter old) =>
-      old.color != color ||
-      old.centerX != centerX ||
-      old.centerY != centerY ||
-      old.radius != radius;
 }
 
 class _ProfilePage extends StatelessWidget {
@@ -597,18 +264,12 @@ class _ProfilePage extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(24, 80, 24, 40),
-            decoration: const BoxDecoration(
-              color: AppTheme.teal,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(12),
-                bottomRight: Radius.circular(12),
-              ),
-            ),
+            decoration: AppTheme.photoHeader('truck', radius: 24),
             child: Column(
               children: [
                 CircleAvatar(
                   radius: 45,
-                  backgroundColor: AppTheme.amber,
+                  backgroundColor: AppTheme.lime,
                   child: Text(
                     (user?.username != null && user!.username.isNotEmpty)
                         ? user!.username.substring(0, 1).toUpperCase()
@@ -623,11 +284,7 @@ class _ProfilePage extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   user?.username ?? 'Guest',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 24,
-                  ),
+                  style: AppTheme.headline,
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -744,7 +401,7 @@ class _ProfilePage extends StatelessWidget {
                               constraints: const BoxConstraints(minWidth: 24),
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF5DD3A8),
+                                color: AppTheme.lime,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -853,7 +510,7 @@ class _ProfilePage extends StatelessWidget {
     final color = isDestructive ? Colors.redAccent : AppTheme.primaryText(context);
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: AppTheme.teal, size: 22),
+      leading: Icon(icon, color: AppTheme.lime, size: 22),
       title: Text(
         label,
         style: TextStyle(

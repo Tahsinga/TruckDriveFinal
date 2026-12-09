@@ -137,7 +137,7 @@ class _TripCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '${load.origin} → ${load.destination}',
+                      '${load.originCity} → ${load.destinationCity}',
                       style: TextStyle(color: AppTheme.secondaryText(context)),
                     ),
                   ),
@@ -173,7 +173,7 @@ class _TripCard extends StatelessWidget {
               Text(
                 'Agreed: \$${trip.bid!.price}',
                 style: const TextStyle(
-                  color: AppTheme.teal,
+                  color: AppTheme.lime,
                   fontWeight: FontWeight.w600,
                 ),
               ),

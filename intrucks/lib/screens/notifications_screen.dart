@@ -32,7 +32,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         actions: [
           TextButton(
             onPressed: () => context.read<NotificationProvider>().markAllAsRead(),
-            child: const Text('Mark all read', style: TextStyle(color: AppTheme.teal)),
+            child: const Text('Mark all read', style: TextStyle(color: AppTheme.lime)),
           ),
         ],
       ),
@@ -86,7 +86,7 @@ class _NotificationCard extends StatelessWidget {
           color: notification.isRead ? AppTheme.surface(context) : AppTheme.softAccent(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: notification.isRead ? AppTheme.border(context) : AppTheme.teal.withValues(alpha: 0.35),
+            color: notification.isRead ? AppTheme.border(context) : AppTheme.lime.withValues(alpha: 0.35),
           ),
         ),
         child: Row(
@@ -144,7 +144,7 @@ class _NotificationCard extends StatelessWidget {
         break;
       case 'bid_placed':
         iconData = Icons.gavel_outlined;
-        color = AppTheme.teal;
+        color = AppTheme.lime;
         break;
       case 'bid_accepted':
         iconData = Icons.check_circle_outline;

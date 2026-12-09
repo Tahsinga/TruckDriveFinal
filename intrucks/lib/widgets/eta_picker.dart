@@ -33,7 +33,7 @@ class _EtaPicker extends StatefulWidget {
 }
 
 class _EtaPickerState extends State<_EtaPicker> {
-  static const _accent = Color(0xFF5DD3A8);
+  static const _accent = AppTheme.lime;
   static const _quick = [1, 2, 3, 6, 12, 24];
 
   /// The exact arrival time the driver picked (null when a quick option or

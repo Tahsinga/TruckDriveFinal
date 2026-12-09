@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../core/config.dart';
+import '../core/truck_types.dart';
 import '../core/theme.dart';
 import '../core/travel.dart';
 import '../services/route_service.dart';
@@ -23,7 +24,7 @@ import 'shipper/post_load_screen.dart';
 
 /// The heart of the app — an inDrive-style map using Leaflet (flutter_map).
 /// Whether the driver is currently online (sharing location). The home
-/// screen's nav bar listens to this to colour its top edge green / red.
+/// screen's nav bar listens to this to colour its outline green / red.
 final ValueNotifier<bool> driverOnline = ValueNotifier<bool>(false);
 
 class MapScreen extends StatefulWidget {
@@ -484,7 +485,7 @@ class _MapScreenState extends State<MapScreen>
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        '${load.origin} → ${load.destination}',
+                        '${load.originCity} → ${load.destinationCity}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -769,7 +770,7 @@ class _MapScreenState extends State<MapScreen>
             ripple ??
             (highlighted
                 ? AppTheme.amber
-                : (isDriverPin ? AppTheme.tealLight : AppTheme.amber)),
+                : (isDriverPin ? AppTheme.lime : AppTheme.amber)),
         ripple: ripple,
         icon: isDriverPin
             ? Icons.local_shipping_rounded
@@ -853,7 +854,7 @@ class _MapScreenState extends State<MapScreen>
                               ? Icons.local_shipping
                               : Icons.inventory_2,
                           color: m.type == 'driver'
-                              ? AppTheme.teal
+                              ? AppTheme.lime
                               : Colors.orange,
                         ),
                       ),
@@ -872,7 +873,7 @@ class _MapScreenState extends State<MapScreen>
                       m.type == 'driver'
                           ? Icons.local_shipping
                           : Icons.inventory_2,
-                      color: m.type == 'driver' ? AppTheme.teal : Colors.orange,
+                      color: m.type == 'driver' ? AppTheme.lime : Colors.orange,
                     ),
                   ),
                 const SizedBox(width: 16),
@@ -980,7 +981,7 @@ class _MapScreenState extends State<MapScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${load.origin} → ${load.destination}',
+                  '${load.originCity} → ${load.destinationCity}',
                   style: TextStyle(color: _Pal.of(context).muted, fontSize: 14),
                 ),
                 const Divider(height: 40),
@@ -996,14 +997,14 @@ class _MapScreenState extends State<MapScreen>
                       color: _Pal.of(context).card,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppTheme.teal.withValues(alpha: 0.2),
+                        color: AppTheme.lime.withValues(alpha: 0.2),
                       ),
                     ),
                     child: Row(
                       children: [
                         const Icon(
                           Icons.info_outline,
-                          color: AppTheme.teal,
+                          color: AppTheme.lime,
                           size: 20,
                         ),
                         const SizedBox(width: 12),
@@ -1023,7 +1024,7 @@ class _MapScreenState extends State<MapScreen>
                                 style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w900,
-                                  color: AppTheme.teal,
+                                  color: AppTheme.lime,
                                 ),
                               ),
                             ],
@@ -1051,13 +1052,12 @@ class _MapScreenState extends State<MapScreen>
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.teal,
+                            backgroundColor: AppTheme.lime,
                             minimumSize: const Size(80, 40),
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                           ),
                           child: const Text(
                             'Accept',
-                            style: TextStyle(color: Colors.white),
                           ),
                         ),
                       ],
@@ -1089,7 +1089,7 @@ class _MapScreenState extends State<MapScreen>
                     labelText: 'Your Price Offer',
                     prefixIcon: const Icon(
                       Icons.attach_money,
-                      color: AppTheme.teal,
+                      color: AppTheme.lime,
                     ),
                   ),
                   validator: (v) =>
@@ -1118,7 +1118,7 @@ class _MapScreenState extends State<MapScreen>
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.amber,
+                      backgroundColor: AppTheme.lime,
                       foregroundColor: AppTheme.ink,
                     ),
                     child: const Text(
@@ -1187,8 +1187,8 @@ class _MapScreenState extends State<MapScreen>
                       point: _me!,
                       radius: 800,
                       useRadiusInMeter: true,
-                      color: AppTheme.teal.withValues(alpha: 0.04),
-                      borderColor: AppTheme.teal.withValues(alpha: 0.1),
+                      color: AppTheme.lime.withValues(alpha: 0.04),
+                      borderColor: AppTheme.lime.withValues(alpha: 0.1),
                       borderStrokeWidth: 1,
                     ),
                   ],
@@ -1242,9 +1242,9 @@ class _MapScreenState extends State<MapScreen>
                   if (_showDrivers) _loadNearby();
                 },
                 backgroundColor: _showDrivers
-                    ? AppTheme.teal
+                    ? AppTheme.lime
                     : theme.colorScheme.surface.withValues(alpha: 0.9),
-                foregroundColor: _showDrivers ? Colors.white : AppTheme.teal,
+                foregroundColor: _showDrivers ? AppTheme.ink : AppTheme.lime,
                 child: Icon(
                   _showDrivers
                       ? Icons.local_shipping
@@ -1313,7 +1313,7 @@ class _MapScreenState extends State<MapScreen>
                         child: const Center(
                           child: Icon(
                             Icons.my_location_rounded,
-                            color: AppTheme.teal,
+                            color: AppTheme.lime,
                             size: 26,
                           ),
                         ),
@@ -1347,7 +1347,7 @@ class _MapScreenState extends State<MapScreen>
                   ),
                 ],
               ),
-              child: const NotificationBadge(color: AppTheme.teal),
+              child: const NotificationBadge(color: AppTheme.lime),
             ),
           ),
           // Action Panels
@@ -1435,7 +1435,7 @@ class _MapScreenState extends State<MapScreen>
                     onTap: (m) => _showMarkerDetails(m),
                   ),
                 // The page runs behind the nav bar; keep the driver's live
-                // request cards above the whole footer, Home button included.
+                // request cards above the whole bar.
                 // (The shipper's panel handles this with its own SafeArea.)
                 if (isDriver)
                   SizedBox(height: MediaQuery.of(context).padding.bottom + 6),
@@ -1590,14 +1590,14 @@ class _NoLoadsPrompt extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const PostLoadScreen()),
         ),
         style: FilledButton.styleFrom(
-          backgroundColor: AppTheme.amber,
+          backgroundColor: AppTheme.lime,
           foregroundColor: AppTheme.ink,
           minimumSize: const Size(0, 38),
           padding: const EdgeInsets.symmetric(horizontal: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 14),
         ),
         child: const Text('Post'),
       ),
@@ -1699,7 +1699,7 @@ class _Pal {
 
   factory _Pal.of(BuildContext context) {
     final dark = AppTheme.isDark(context);
-    const darkAccent = Color(0xFF5DD3A8);
+    const darkAccent = AppTheme.lime;
     return dark
         ? _Pal._(
             dark: true,
@@ -1716,10 +1716,10 @@ class _Pal {
             dark: false,
             text: AppTheme.ink,
             muted: AppTheme.slate,
-            accent: AppTheme.teal,
-            card: AppTheme.tealSurface.withValues(alpha: 0.55),
-            border: AppTheme.teal.withValues(alpha: 0.15),
-            tint: AppTheme.teal.withValues(alpha: 0.12),
+            accent: AppTheme.leaf,
+            card: AppTheme.limeSurface.withValues(alpha: 0.55),
+            border: AppTheme.lime.withValues(alpha: 0.15),
+            tint: AppTheme.lime.withValues(alpha: 0.12),
             amberTint: Colors.orange.shade50,
             chip: Colors.white,
           );
@@ -1756,7 +1756,7 @@ class _ActiveLoadBrief extends StatelessWidget {
       if (load.weightKg.trim().isNotEmpty)
         (Icons.scale_outlined, '${load.weightKg} kg'),
       if (load.requiredTruckType.trim().isNotEmpty)
-        (Icons.local_shipping_outlined, load.requiredTruckType),
+        (Icons.local_shipping_outlined, truckTypeLabel(load.requiredTruckType)),
       if (load.pickupDate.trim().isNotEmpty)
         (Icons.event_outlined, load.pickupDate),
     ];
@@ -1812,7 +1812,7 @@ class _ActiveLoadBrief extends StatelessWidget {
                   foregroundColor: accent,
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  textStyle: const TextStyle(
+                  textStyle: const TextStyle(fontFamily: 'Figtree', 
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2119,7 +2119,7 @@ class _NearbyDriverCard extends StatelessWidget {
           color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(5),
           border: Border.all(
-            color: AppTheme.teal.withValues(alpha: 0.1),
+            color: AppTheme.lime.withValues(alpha: 0.1),
             width: 1.5,
           ),
           boxShadow: [
@@ -2151,7 +2151,7 @@ class _NearbyDriverCard extends StatelessWidget {
                     radius: 18,
                     child: const Icon(
                       Icons.local_shipping,
-                      color: AppTheme.teal,
+                      color: AppTheme.lime,
                       size: 20,
                     ),
                   ),
@@ -2219,12 +2219,12 @@ class _NearbyDriverCard extends StatelessWidget {
                 Text(
                   'Tap to Request',
                   style: TextStyle(
-                    color: AppTheme.teal,
+                    color: AppTheme.lime,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
                 ),
-                Icon(Icons.chevron_right, color: AppTheme.teal, size: 16),
+                Icon(Icons.chevron_right, color: AppTheme.lime, size: 16),
               ],
             ),
           ],
@@ -2411,7 +2411,7 @@ class _NearbyLoadCard extends StatelessWidget {
       if (load != null && load.weightKg.trim().isNotEmpty)
         (Icons.scale_rounded, '${load.weightKg} kg'),
       if (load != null && load.requiredTruckType.trim().isNotEmpty)
-        (Icons.local_shipping_rounded, load.requiredTruckType),
+        (Icons.local_shipping_rounded, truckTypeLabel(load.requiredTruckType)),
       if (km != null && km > 0)
         (
           Icons.straighten_rounded,
@@ -2710,7 +2710,7 @@ class _NearbyLoadCard extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: const TextStyle(
+                        textStyle: const TextStyle(fontFamily: 'Figtree', 
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2723,14 +2723,14 @@ class _NearbyLoadCard extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: onBid,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.teal,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppTheme.lime,
+                        foregroundColor: AppTheme.ink,
                         elevation: 0,
                         minimumSize: const Size(0, 42),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: const TextStyle(
+                        textStyle: const TextStyle(fontFamily: 'Figtree', 
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2836,7 +2836,7 @@ class _BidOfferCard extends StatelessWidget {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppTheme.teal.withValues(alpha: 0.1),
+          color: AppTheme.lime.withValues(alpha: 0.1),
           width: 1.5,
         ),
         boxShadow: [
@@ -2858,7 +2858,7 @@ class _BidOfferCard extends StatelessWidget {
                 child: Text(
                   (d?.username ?? '?').characters.first.toUpperCase(),
                   style: const TextStyle(
-                    color: AppTheme.teal,
+                    color: AppTheme.lime,
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                   ),
@@ -2890,7 +2890,7 @@ class _BidOfferCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
-                  color: AppTheme.teal,
+                  color: AppTheme.lime,
                 ),
               ),
             ],
@@ -2952,8 +2952,8 @@ class _BidOfferCard extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: onAccept,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.teal,
-                    foregroundColor: Colors.white,
+                    backgroundColor: AppTheme.lime,
+                    foregroundColor: AppTheme.ink,
                     elevation: 0,
                     minimumSize: const Size.fromHeight(36),
                     padding: EdgeInsets.zero,
@@ -3084,12 +3084,12 @@ class _RequestTruckButtonState extends State<_RequestTruckButton>
             // deliberate secondary action rather than an alarm.
             color: widget.isRequested
                 ? AppTheme.darkSurfaceHigh
-                : AppTheme.teal,
+                : AppTheme.lime,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: widget.isRequested
                   ? _cancelRed.withValues(alpha: 0.55)
-                  : AppTheme.teal,
+                  : AppTheme.lime,
               width: 1.2,
             ),
             boxShadow: widget.isRequested
@@ -3117,7 +3117,7 @@ class _RequestTruckButtonState extends State<_RequestTruckButton>
                         width: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.4,
-                          color: widget.isRequested ? _cancelRed : Colors.white,
+                          color: widget.isRequested ? _cancelRed : AppTheme.ink,
                         ),
                       )
                     : AnimatedSwitcher(
@@ -3132,7 +3132,7 @@ class _RequestTruckButtonState extends State<_RequestTruckButton>
                                   : Icons.local_shipping_rounded,
                               color: widget.isRequested
                                   ? _cancelRed
-                                  : Colors.white,
+                                  : AppTheme.ink,
                               size: 20,
                             ),
                             const SizedBox(width: 10),
@@ -3143,7 +3143,7 @@ class _RequestTruckButtonState extends State<_RequestTruckButton>
                               style: TextStyle(
                                 color: widget.isRequested
                                     ? _cancelRed
-                                    : Colors.white,
+                                    : AppTheme.ink,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 16,
                                 letterSpacing: 0.3,
@@ -3194,7 +3194,7 @@ class _TopCard extends StatelessWidget {
               ),
               child: Icon(
                 isDriver ? Icons.inventory_2 : Icons.local_shipping,
-                color: AppTheme.teal,
+                color: AppTheme.lime,
                 size: 24,
               ),
             ),
@@ -3292,7 +3292,7 @@ class _MyLocationMarkerState extends State<_MyLocationMarker>
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.active ? AppTheme.amber : const Color(0xFF5DD3A8);
+    final color = widget.active ? AppTheme.amber : AppTheme.lime;
     return IgnorePointer(
       // Only the dot should feel tappable; ripples must not block the map.
       ignoring: true,
@@ -3325,7 +3325,7 @@ class _MyLocationMarkerState extends State<_MyLocationMarker>
               height: 20,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: widget.active ? AppTheme.amber : AppTheme.tealLight,
+                color: widget.active ? AppTheme.amber : AppTheme.lime,
                 border: Border.all(color: Colors.white, width: 3),
                 boxShadow: [
                   BoxShadow(
@@ -3397,7 +3397,7 @@ class _ActiveTripCard extends StatelessWidget {
   final VoidCallback onOpen;
   const _ActiveTripCard({required this.trip, required this.onOpen});
 
-  static const _green = Color(0xFF5DD3A8);
+  static const _green = AppTheme.lime;
 
   String get _step {
     switch (trip.status) {
@@ -3530,14 +3530,14 @@ class _ActiveTripCard extends StatelessWidget {
                       icon: const Icon(Icons.navigation_rounded, size: 18),
                       label: const Text('Open trip'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.teal,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppTheme.lime,
+                        foregroundColor: AppTheme.ink,
                         minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                        textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -3882,7 +3882,7 @@ class _LoadLocationsBar extends StatelessWidget {
           final m = loads[i - 1];
           final selected = m.id == selectedId;
           final place = m.load?.origin.trim().isNotEmpty == true
-              ? m.load!.origin
+              ? m.load!.originCity
               : m.title;
           return _chip(
             selected: selected,
@@ -3977,7 +3977,7 @@ class _EditLoadButton extends StatelessWidget {
   final VoidCallback onTap;
   const _EditLoadButton({required this.onTap});
 
-  static const _green = Color(0xFF5DD3A8);
+  static const _green = AppTheme.lime;
 
   @override
   Widget build(BuildContext context) {

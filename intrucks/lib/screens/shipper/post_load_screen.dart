@@ -7,40 +7,56 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cities.dart';
 import '../../core/theme.dart';
+import '../../widgets/search_select_field.dart';
+import '../../widgets/truck_type_field.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import '../../services/route_service.dart';
 import 'location_picker_screen.dart';
 
-const truckTypes = [
-  'flatbed',
-  'tipper',
-  'box',
-  'tanker',
-  'refrigerated',
-  'lowbed',
-  'curtain',
-];
-
-/// Editable draft of one LoadStop while the form is open.
+/// Editable draft of one place on the route while the form is open: a
+/// country and city, a description of the exact spot, and optionally a pin on the map.
 class _StopDraft {
-  final TextEditingController label;
   String stopType;
-  double? lat;
-  double? lng;
+  String country = '';
+  City? city;
+  final TextEditingController details;
+  double? pinLat;
+  double? pinLng;
 
-  _StopDraft({required this.stopType, String label = '', this.lat, this.lng})
-    : label = TextEditingController(text: label);
+  _StopDraft({required this.stopType}) : details = TextEditingController();
 
-  factory _StopDraft.fromLoadStop(LoadStop s) => _StopDraft(
-    stopType: s.stopType,
-    label: s.label,
-    lat: s.lat,
-    lng: s.lng,
-  );
+  factory _StopDraft.from(String stopType, String place, double? lat, double? lng) {
+    final (city, details) = splitPlace(place);
+    final draft = _StopDraft(stopType: stopType)
+      ..country = city?.country ?? ''
+      ..city = city;
+    // Text older versions of the app filled in by themselves.
+    if (details != 'Pickup location selected' && details != 'Drop-off location selected') {
+      draft.details.text = details;
+    }
+    // The city centre is only a stand-in, not a pin the shipper chose.
+    if (city == null || lat != city.lat || lng != city.lng) {
+      draft.pinLat = lat;
+      draft.pinLng = lng;
+    }
+    return draft;
+  }
 
-  void dispose() => label.dispose();
+  bool get isPickup => stopType == 'pickup';
+  bool get hasPin => pinLat != null && pinLng != null;
+  LatLng? get pin => hasPin ? LatLng(pinLat!, pinLng!) : null;
+  LatLng? get cityCenter => city == null ? null : LatLng(city!.lat, city!.lng);
+
+  /// The pin if there is one, otherwise the middle of the city.
+  LatLng? get point => pin ?? cityCenter;
+
+  /// Only read once the form is valid, so a city is chosen.
+  String get place => joinPlace(city!, details.text);
+
+  void dispose() => details.dispose();
 }
 
 class PostLoadScreen extends StatefulWidget {
@@ -58,24 +74,24 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
   final _title = TextEditingController();
   final _cargo = TextEditingController();
   final _weight = TextEditingController();
-  final _origin = TextEditingController();
-  final _dest = TextEditingController();
   final _budget = TextEditingController();
   final _desc = TextEditingController();
 
-  String _truck = 'flatbed';
+  String _truck = '';
   DateTime _pickup = DateTime.now().add(const Duration(days: 1));
-  double? _originLat, _originLng;
-  double? _destLat, _destLng;
   bool _saving = false;
   XFile? _imageFile;
   final ImagePicker _picker = ImagePicker();
 
   double? _estDistanceKm;
   bool _loadingRoute = false;
+  int _routeRequest = 0;
   String? _existingImageUrl;
 
   bool _multiStop = false;
+
+  /// First is the pickup, last the drop-off; any in between are only used
+  /// when [_multiStop] is on.
   final List<_StopDraft> _stopDrafts = [];
 
   @override
@@ -86,15 +102,9 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
       _title.text = load.title;
       _cargo.text = load.cargoType;
       _weight.text = load.weightKg.toString();
-      _origin.text = load.origin;
-      _dest.text = load.destination;
       _budget.text = load.budget?.toString() ?? '';
       _desc.text = load.description;
       _truck = load.requiredTruckType;
-      _originLat = load.originLat;
-      _originLng = load.originLng;
-      _destLat = load.destLat;
-      _destLng = load.destLng;
       _existingImageUrl = load.image;
       if (load.pickupDate.isNotEmpty) {
         final parsed = DateTime.tryParse(load.pickupDate);
@@ -102,11 +112,21 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
       }
       if (load.isMultiStop && load.stops.isNotEmpty) {
         _multiStop = true;
-        _stopDrafts.addAll(load.stops.map(_StopDraft.fromLoadStop));
+        _stopDrafts.addAll(
+          load.stops.map((s) => _StopDraft.from(s.stopType, s.label, s.lat, s.lng)),
+        );
+      } else {
+        _stopDrafts.addAll([
+          _StopDraft.from('pickup', load.origin, load.originLat, load.originLng),
+          _StopDraft.from('dropoff', load.destination, load.destLat, load.destLng),
+        ]);
       }
-      if (_originLat != null && _destLat != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _updateRoute());
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _updateRoute());
+    } else {
+      _stopDrafts.addAll([
+        _StopDraft(stopType: 'pickup'),
+        _StopDraft(stopType: 'dropoff'),
+      ]);
     }
   }
 
@@ -114,8 +134,7 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
     setState(() {
       // Inserted just before the last stop, which always stays the final
       // drop-off -- new stops are additional waypoints along the way.
-      final insertIndex = _stopDrafts.isEmpty ? 0 : _stopDrafts.length - 1;
-      _stopDrafts.insert(insertIndex, _StopDraft(stopType: 'dropoff'));
+      _stopDrafts.insert(_stopDrafts.length - 1, _StopDraft(stopType: 'dropoff'));
     });
   }
 
@@ -130,140 +149,73 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
     });
   }
 
-  void _toggleMultiStop(bool value) {
-    setState(() {
-      _multiStop = value;
-      if (value && _stopDrafts.isEmpty) {
-        // Seed from whatever single origin/destination was already entered
-        // so switching the toggle doesn't lose data.
-        _stopDrafts.add(
-          _StopDraft(
-            stopType: 'pickup',
-            label: _origin.text,
-            lat: _originLat,
-            lng: _originLng,
-          ),
-        );
-        _stopDrafts.add(
-          _StopDraft(
-            stopType: 'dropoff',
-            label: _dest.text,
-            lat: _destLat,
-            lng: _destLng,
-          ),
-        );
-      }
-    });
-    _updateRoute();
-  }
-
-  Future<void> _pickStopLocation(int index) async {
-    final draft = _stopDrafts[index];
+  Future<void> _pickOnMap(_StopDraft draft) async {
+    // Show the other end of the trip while choosing the pickup or drop-off.
+    final other = draft == _stopDrafts.first
+        ? _stopDrafts.last
+        : draft == _stopDrafts.last
+        ? _stopDrafts.first
+        : null;
     final result = await Navigator.push<LatLng?>(
       context,
       MaterialPageRoute(
         builder: (_) => LocationPickerScreen(
-          title: draft.stopType == 'pickup'
-              ? 'Pick pickup location'
-              : 'Pick drop-off location',
-          isPickup: draft.stopType == 'pickup',
-          initialLocation: draft.lat != null && draft.lng != null
-              ? LatLng(draft.lat!, draft.lng!)
-              : null,
+          title: draft.isPickup ? 'Pick pickup location' : 'Pick drop-off location',
+          isPickup: draft.isPickup,
+          initialLocation: draft.pin,
+          cityCenter: draft.cityCenter,
+          fixedPoint: other?.point,
         ),
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     setState(() {
-      draft.lat = result.latitude;
-      draft.lng = result.longitude;
-      if (draft.label.text.trim().isEmpty) {
-        draft.label.text = draft.stopType == 'pickup'
-            ? 'Pickup location selected'
-            : 'Drop-off location selected';
-      }
+      draft.pinLat = result.latitude;
+      draft.pinLng = result.longitude;
     });
     _updateRoute();
   }
 
   Future<void> _updateRoute() async {
-    LatLng? start;
-    LatLng? end;
-    if (_multiStop) {
-      if (_stopDrafts.length >= 2) {
-        final first = _stopDrafts.first;
-        final last = _stopDrafts.last;
-        if (first.lat != null && last.lat != null) {
-          start = LatLng(first.lat!, first.lng!);
-          end = LatLng(last.lat!, last.lng!);
-        }
-      }
-    } else if (_originLat != null && _destLat != null) {
-      start = LatLng(_originLat!, _originLng!);
-      end = LatLng(_destLat!, _destLng!);
-    }
-
+    final start = _stopDrafts.first.point;
+    final end = _stopDrafts.last.point;
+    final request = ++_routeRequest;
     if (start == null || end == null) {
-      setState(() => _estDistanceKm = null);
+      setState(() {
+        _estDistanceKm = null;
+        _loadingRoute = false;
+      });
       return;
     }
 
     setState(() => _loadingRoute = true);
     try {
       final info = await RouteService.getRoute(start, end);
+      // A newer choice may have replaced this one while it loaded.
+      if (!mounted || request != _routeRequest) return;
       setState(() {
         _estDistanceKm = info.distanceMeters / 1000;
         _loadingRoute = false;
       });
     } catch (e) {
-      setState(() => _loadingRoute = false);
+      if (!mounted || request != _routeRequest) return;
+      setState(() {
+        _estDistanceKm = null;
+        _loadingRoute = false;
+      });
       debugPrint('Route error: $e');
     }
   }
 
   @override
   void dispose() {
-    for (final c in [_title, _cargo, _weight, _origin, _dest, _budget, _desc]) {
+    for (final c in [_title, _cargo, _weight, _budget, _desc]) {
       c.dispose();
     }
     for (final s in _stopDrafts) {
       s.dispose();
     }
     super.dispose();
-  }
-
-  Future<void> _pickLocation(bool isOrigin) async {
-    final result = await Navigator.push<LatLng?>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
-          title: isOrigin ? 'Pick pickup location' : 'Pick drop-off location',
-          isPickup: isOrigin,
-          initialLocation: isOrigin && _originLat != null && _originLng != null
-              ? LatLng(_originLat!, _originLng!)
-              : !isOrigin && _destLat != null && _destLng != null
-              ? LatLng(_destLat!, _destLng!)
-              : null,
-          fixedPoint: isOrigin
-              ? (_destLat != null ? LatLng(_destLat!, _destLng!) : null)
-              : (_originLat != null ? LatLng(_originLat!, _originLng!) : null),
-        ),
-      ),
-    );
-
-    if (result == null) return;
-    setState(() {
-      if (isOrigin) {
-        _originLat = result.latitude;
-        _originLng = result.longitude;
-        _origin.text = 'Pickup location selected';
-      } else {
-        _destLat = result.latitude;
-        _destLng = result.longitude;
-        _dest.text = 'Drop-off location selected';
-      }
-    });
-    _updateRoute();
   }
 
   Future<void> _pickImage() async {
@@ -299,29 +251,17 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
     }
   }
 
-  /// Mirrors the backend's validation (LoadSerializer.validate_stops) so the
-  /// shipper gets an immediate message instead of a round-trip 400.
-  String? _stopsValidationError() {
-    if (!_multiStop) return null;
-    if (_stopDrafts.length < 2) {
-      return 'A route needs at least two stops (one pickup, one drop-off).';
-    }
-    if (_stopDrafts.first.stopType != 'pickup') {
-      return 'The first stop must be a pickup.';
-    }
-    if (_stopDrafts.last.stopType != 'dropoff') {
-      return 'The last stop must be a drop-off.';
-    }
-    for (final s in _stopDrafts) {
-      if (s.label.text.trim().isEmpty || s.lat == null || s.lng == null) {
-        return 'Every stop needs a location — pick it on the map.';
-      }
-    }
-    return null;
-  }
-
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      // The button is at the bottom, so bring the missing field into view.
+      Scrollable.ensureVisible(
+        invalid.first.context,
+        alignment: 0.1,
+        duration: const Duration(milliseconds: 300),
+      );
+      return;
+    }
     if (_imageFile == null && _existingImageUrl == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -331,32 +271,23 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
       );
       return;
     }
-    final stopsError = _stopsValidationError();
-    if (stopsError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(stopsError), backgroundColor: Colors.redAccent),
-      );
-      return;
-    }
     setState(() => _saving = true);
     final market = context.read<MarketProvider>();
 
+    final from = _stopDrafts.first, to = _stopDrafts.last;
     final payload = {
       'title': _title.text.trim(),
       'cargo_type': _cargo.text.trim(),
       'weight_kg': _weight.text.trim(),
       'required_truck_type': _truck,
-      // When multi-stop, origin/destination/lat-lng are derived server-side
-      // from the first/last stop (see LoadSerializer._sync_stops) -- these
-      // are just placeholders so the required-field validation upstream
-      // doesn't complain; they get overwritten immediately.
-      'origin': _multiStop ? _stopDrafts.first.label.text.trim() : _origin.text.trim(),
-      'destination': _multiStop ? _stopDrafts.last.label.text.trim() : _dest.text.trim(),
+      // For multi-stop loads the server sets these again from the stops.
+      'origin': from.place,
+      'destination': to.place,
       'pickup_date': DateFormat('yyyy-MM-dd').format(_pickup),
-      if (!_multiStop && _originLat != null) 'origin_lat': _originLat,
-      if (!_multiStop && _originLng != null) 'origin_lng': _originLng,
-      if (!_multiStop && _destLat != null) 'dest_lat': _destLat,
-      if (!_multiStop && _destLng != null) 'dest_lng': _destLng,
+      'origin_lat': from.point!.latitude,
+      'origin_lng': from.point!.longitude,
+      'dest_lat': to.point!.latitude,
+      'dest_lng': to.point!.longitude,
       if (_budget.text.trim().isNotEmpty) 'budget': _budget.text.trim(),
       'description': _desc.text.trim(),
       if (_imageFile != null) 'image': _imageFile!.path,
@@ -373,9 +304,9 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
               .map(
                 (s) => {
                   'stop_type': s.stopType,
-                  'label': s.label.text.trim(),
-                  if (s.lat != null) 'lat': s.lat,
-                  if (s.lng != null) 'lng': s.lng,
+                  'label': s.place,
+                  'lat': s.point!.latitude,
+                  'lng': s.point!.longitude,
                 },
               )
               .toList(),
@@ -426,70 +357,26 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Truck type required',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.secondaryText(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: truckTypes
-                      .map(
-                        (t) => ChoiceChip(
-                          label: Text(t),
-                          selected: _truck == t,
-                          onSelected: (_) => setState(() => _truck = t),
-                        ),
-                      )
-                      .toList(),
+                TruckTypeField(
+                  label: 'Truck type required',
+                  value: _truck,
+                  onChanged: (t) => setState(() => _truck = t),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _multiStop,
-                  onChanged: _toggleMultiStop,
+                  onChanged: (v) => setState(() => _multiStop = v),
                   title: const Text('Multiple stops'),
                   subtitle: const Text(
                     'Add extra pickup/drop-off points along the route',
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 if (!_multiStop) ...[
-                  _field(_origin, 'Pickup (origin)', 'e.g. Harare'),
-                  OutlinedButton.icon(
-                    onPressed: () => _pickLocation(true),
-                    icon: Icon(
-                      _originLat == null
-                          ? Icons.add_location_alt_outlined
-                          : Icons.check_circle,
-                      color: _originLat == null ? AppTheme.teal : Colors.green,
-                    ),
-                    label: Text(
-                      _originLat == null
-                          ? 'Select pickup on map'
-                          : 'Pickup location selected',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _field(_dest, 'Drop-off (destination)', 'e.g. Bulawayo'),
-                  OutlinedButton.icon(
-                    onPressed: () => _pickLocation(false),
-                    icon: Icon(
-                      _destLat == null
-                          ? Icons.add_location_alt_outlined
-                          : Icons.check_circle,
-                      color: _destLat == null ? AppTheme.teal : Colors.green,
-                    ),
-                    label: Text(
-                      _destLat == null
-                          ? 'Select drop-off on map'
-                          : 'Drop-off location selected',
-                    ),
-                  ),
+                  _placeEditor(_stopDrafts.first),
+                  const SizedBox(height: 24),
+                  _placeEditor(_stopDrafts.last),
                 ] else
                   _buildStopsEditor(),
                 const SizedBox(height: 16),
@@ -500,7 +387,7 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                 const SizedBox(height: 4),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event, color: AppTheme.teal),
+                  leading: const Icon(Icons.event, color: AppTheme.lime),
                   title: const Text('Pickup date'),
                   subtitle: Text(DateFormat('EEE, d MMM yyyy').format(_pickup)),
                   trailing: const Icon(Icons.chevron_right),
@@ -551,7 +438,7 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                       border: Border.all(
                         color: (_imageFile == null && _existingImageUrl == null)
                             ? AppTheme.border(context)
-                            : AppTheme.teal,
+                            : AppTheme.lime,
                         width: (_imageFile == null && _existingImageUrl == null) ? 1 : 2,
                       ),
                     ),
@@ -600,7 +487,7 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                               Icon(
                                 Icons.add_a_photo_outlined,
                                 size: 40,
-                                color: AppTheme.teal.withValues(alpha: 0.5),
+                                color: AppTheme.lime.withValues(alpha: 0.5),
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -655,10 +542,9 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
     final draft = _stopDrafts[index];
     final isFirst = index == 0;
     final isLast = index == _stopDrafts.length - 1;
-    final isPickup = draft.stopType == 'pickup';
-    final hasLocation = draft.lat != null && draft.lng != null;
 
     return Container(
+      key: ObjectKey(draft),
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -679,19 +565,23 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.teal,
+                    color: AppTheme.lime,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              if (isFirst || isLast)
-                Chip(
-                  label: Text(isPickup ? 'Pickup' : 'Drop-off'),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: isFirst || isLast
+                ? Chip(
+                  label: Text(draft.isPickup ? 'Pickup' : 'Drop-off'),
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 )
-              else
-                SegmentedButton<String>(
+                : SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'pickup', label: Text('Pickup')),
                     ButtonSegment(value: 'dropoff', label: Text('Drop-off')),
@@ -706,7 +596,9 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                     setState(() => draft.stopType = value.first);
                   },
                 ),
-              const Spacer(),
+                  ),
+                ),
+              ),
               if (!isFirst && !isLast)
                 IconButton(
                   onPressed: () => _removeStop(index),
@@ -716,29 +608,93 @@ class _PostLoadScreenState extends State<PostLoadScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: draft.label,
-            decoration: const InputDecoration(
-              labelText: 'Address / description',
-              hintText: 'e.g. Warehouse, 12 Samora Machel Ave',
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty)
-                ? 'Required'
-                : null,
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _pickStopLocation(index),
-            icon: Icon(
-              hasLocation ? Icons.check_circle : Icons.add_location_alt_outlined,
-              color: hasLocation ? Colors.green : AppTheme.teal,
-              size: 18,
-            ),
-            label: Text(hasLocation ? 'Location set' : 'Pick on map'),
-          ),
+          const SizedBox(height: 14),
+          _placeEditor(draft),
         ],
       ),
+    );
+  }
+
+  /// Country, city, description of the exact spot, and an optional map pin.
+  Widget _placeEditor(_StopDraft draft) {
+    final name = draft.isPickup ? 'Pickup' : 'Drop-off';
+    return Column(
+      key: ObjectKey(draft),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SearchSelectField(
+          label: '$name country',
+          hint: 'Select a country',
+          searchHint: 'Search countries',
+          notFound: 'No country found. Try another word.',
+          icon: Icons.public_rounded,
+          options: countries,
+          value: draft.country,
+          onChanged: (country) {
+            if (country == draft.country) return;
+            setState(() {
+              if (draft.city != null) draft.pinLat = draft.pinLng = null;
+              draft.country = country;
+              draft.city = null;
+            });
+            _updateRoute();
+          },
+        ),
+        const SizedBox(height: 18),
+        SearchSelectField(
+          label: '$name city',
+          hint: draft.country.isEmpty ? 'Select the country first' : 'Select a city or town',
+          enabled: draft.country.isNotEmpty,
+          searchHint: 'Search cities and towns',
+          notFound: 'No city found. Choose the nearest town.',
+          icon: Icons.location_city_rounded,
+          options: cities.where((c) => c.country == draft.country).toList(),
+          value: draft.city?.key ?? '',
+          onChanged: (name) {
+            final city = cityByName(name);
+            if (city == draft.city) return;
+            setState(() {
+              // A pin set for another city no longer applies. Older loads
+              // have a pin but no city yet, so those keep theirs.
+              if (draft.city != null) draft.pinLat = draft.pinLng = null;
+              draft.city = city;
+            });
+            _updateRoute();
+          },
+        ),
+        const SizedBox(height: 14),
+        TextFormField(
+          controller: draft.details,
+          minLines: 2,
+          maxLines: 3,
+          maxLength: 120,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: draft.isPickup
+                ? 'Describe the pickup place'
+                : 'Describe the drop-off place',
+            hintText: draft.isPickup
+                ? 'e.g. GMB depot, Aspindale, use gate 3'
+                : 'e.g. Warehouse 5, Belmont, next to the garage',
+            alignLabelWithHint: true,
+          ),
+          validator: (v) {
+            final text = v?.trim() ?? '';
+            if (text.isEmpty) return 'Describe the place so the driver can find it';
+            if (text.length > 120) return 'Use 120 letters or fewer';
+            return null;
+          },
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _pickOnMap(draft),
+          icon: Icon(
+            draft.hasPin ? Icons.check_circle : Icons.add_location_alt_outlined,
+            color: draft.hasPin ? AppTheme.lime : Colors.white70,
+          ),
+          label: Text(draft.hasPin ? '$name set on map' : 'Set on map (optional)'),
+        ),
+      ],
     );
   }
 

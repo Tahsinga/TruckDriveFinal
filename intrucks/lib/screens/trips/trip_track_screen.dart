@@ -27,7 +27,7 @@ import '../messaging_screen.dart';
 
 // Route colours: truck → pickup, then pickup → drop-off.
 const _toPickupColor = AppTheme.amber;
-const _deliveryColor = Color(0xFF5DD3A8);
+const _deliveryColor = AppTheme.lime;
 const _muted = Colors.white70;
 
 /// Live trip view for both sides. The driver shares their location; the
@@ -949,7 +949,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
             child: Container(
               width: 48,
               height: 48,
-              color: AppTheme.teal,
+              color: AppTheme.leaf,
               child: !_isDriver && vehicle?.image != null
                   ? Image.network(vehicle!.image!, fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const Icon(Icons.local_shipping_rounded, color: Colors.white))
@@ -1129,7 +1129,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
   }
 
   List<Widget> _actions() {
-    Widget primary(String label, IconData icon, VoidCallback? onTap, {Color color = AppTheme.teal, Color fg = Colors.white}) {
+    Widget primary(String label, IconData icon, VoidCallback? onTap, {Color color = AppTheme.lime, Color fg = AppTheme.ink}) {
       return Padding(
         padding: const EdgeInsets.only(top: 16),
         child: ElevatedButton.icon(
@@ -1143,7 +1143,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
             foregroundColor: fg,
             minimumSize: const Size.fromHeight(54),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
           ),
         ),
       );
@@ -1179,7 +1179,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
                       minimumSize: const Size.fromHeight(52),
                       side: const BorderSide(color: Color(0xFFF5B301)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                   )
                 : Row(
@@ -1374,15 +1374,15 @@ class _TruckMarker extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [AppTheme.tealLight, AppTheme.teal]),
+          color: AppTheme.lime,
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 3),
           boxShadow: [
-            BoxShadow(color: AppTheme.teal.withValues(alpha: 0.6), blurRadius: 14),
+            BoxShadow(color: AppTheme.lime.withValues(alpha: 0.6), blurRadius: 14),
             BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 2)),
           ],
         ),
-        child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 22),
+        child: const Icon(Icons.local_shipping_rounded, color: AppTheme.ink, size: 22),
       ),
     );
   }
@@ -1420,12 +1420,12 @@ class _RoundAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: filled ? AppTheme.teal : Colors.white.withValues(alpha: 0.08),
+      color: filled ? AppTheme.lime : Colors.white.withValues(alpha: 0.08),
       shape: const CircleBorder(),
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, size: 20, color: filled ? Colors.white : _deliveryColor),
+        icon: Icon(icon, size: 20, color: filled ? AppTheme.ink : _deliveryColor),
       ),
     );
   }

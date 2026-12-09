@@ -10,7 +10,7 @@ class StatusPill extends StatelessWidget {
   Color get _bg {
     switch (status) {
       case 'open':
-        return AppTheme.tealSurface;
+        return AppTheme.limeSurface;
       case 'assigned':
       case 'picked_up':
       case 'in_transit':
@@ -29,7 +29,7 @@ class StatusPill extends StatelessWidget {
   Color get _fg {
     switch (status) {
       case 'open':
-        return AppTheme.teal;
+        return AppTheme.leaf;
       case 'assigned':
       case 'picked_up':
       case 'in_transit':
@@ -49,7 +49,7 @@ class StatusPill extends StatelessWidget {
   Color get _darkFg {
     switch (status) {
       case 'open':
-        return const Color(0xFF5DD3A8);
+        return AppTheme.lime;
       case 'assigned':
       case 'picked_up':
       case 'in_transit':

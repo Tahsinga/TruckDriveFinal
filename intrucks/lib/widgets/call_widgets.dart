@@ -12,7 +12,7 @@ const callBackground = BoxDecoration(
   gradient: LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF0F3B30), AppTheme.darkBg],
+    colors: [Color(0xFF1F3A12), AppTheme.darkBg],
   ),
 );
 

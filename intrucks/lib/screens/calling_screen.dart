@@ -311,11 +311,8 @@ class _CallingScreenState extends State<CallingScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F6E56), Color(0xFF1D9E75)],
-        ),
+        color: AppTheme.darkSurfaceHigh,
+          border: Border.all(color: AppTheme.darkBorder),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -469,7 +466,7 @@ class _CallingScreenState extends State<CallingScreen> {
                         child: Icon(
                           isCaller ? Icons.call_made : Icons.call_received,
                           size: 11,
-                          color: AppTheme.teal,
+                          color: AppTheme.lime,
                         ),
                       ),
                     ),
@@ -536,8 +533,8 @@ class _CallingScreenState extends State<CallingScreen> {
                           success: 'Answered',
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.teal,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppTheme.lime,
+                          foregroundColor: AppTheme.ink,
                         ),
                         icon: const Icon(Icons.call),
                         label: const Text('Answer'),
@@ -640,7 +637,7 @@ class _StatusBadge extends StatelessWidget {
 
   Color _color() {
     return switch (label) {
-      'accepted' => AppTheme.teal,
+      'accepted' => AppTheme.lime,
       'initiated' || 'ringing' => AppTheme.amberDark,
       'ended' || 'rejected' || 'missed' || 'failed' => AppTheme.slate,
       _ => AppTheme.slate,

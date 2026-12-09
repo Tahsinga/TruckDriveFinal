@@ -5,17 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../widgets/truck_type_field.dart';
 import '../../providers/market_provider.dart';
-
-const _truckTypes = [
-  'flatbed',
-  'tipper',
-  'box',
-  'tanker',
-  'refrigerated',
-  'lowbed',
-  'curtain',
-];
 
 class AddVehicleScreen extends StatefulWidget {
   const AddVehicleScreen({super.key});
@@ -30,7 +21,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
   final _make = TextEditingController();
   final _model = TextEditingController();
   final _capacity = TextEditingController();
-  String _type = 'flatbed';
+  String _type = '';
   XFile? _image;
   bool _saving = false;
   final _picker = ImagePicker();
@@ -110,7 +101,7 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.add_a_photo_outlined,
-                                size: 40, color: AppTheme.teal.withValues(alpha: 0.5)),
+                                size: 40, color: AppTheme.lime.withValues(alpha: 0.5)),
                             const SizedBox(height: 8),
                             Text('Tap to add photo', style: TextStyle(color: AppTheme.secondaryText(context))),
                           ],
@@ -123,19 +114,10 @@ class _AddVehicleScreenState extends State<AddVehicleScreen> {
               _field(_model, 'Model', 'e.g. FH16, R450'),
               _field(_capacity, 'Capacity (tonnes)', 'e.g. 28', keyboard: TextInputType.number),
               const SizedBox(height: 8),
-              Text('Truck Type',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.secondaryText(context))),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _truckTypes
-                    .map((t) => ChoiceChip(
-                          label: Text(t),
-                          selected: _type == t,
-                          onSelected: (_) => setState(() => _type = t),
-                        ))
-                    .toList(),
+              TruckTypeField(
+                label: 'Truck Type',
+                value: _type,
+                onChanged: (t) => setState(() => _type = t),
               ),
               const SizedBox(height: 32),
               ElevatedButton(

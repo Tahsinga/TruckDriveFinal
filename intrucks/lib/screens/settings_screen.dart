@@ -20,23 +20,14 @@ class SettingsScreen extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
-            backgroundColor: AppTheme.teal,
+            backgroundColor: AppTheme.darkBg,
             foregroundColor: Colors.white,
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
             ),
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(12),
-                  ),
-                  gradient: LinearGradient(
-                    colors: [AppTheme.teal, AppTheme.tealLight],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
+                decoration: AppTheme.photoHeader('track', radius: 12),
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -45,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
                       const Icon(
                         Icons.settings,
                         size: 60,
-                        color: AppTheme.amber,
+                        color: AppTheme.lime,
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -88,7 +79,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       leading: const Icon(
                         Icons.lock_outline,
-                        color: AppTheme.teal,
+                        color: AppTheme.lime,
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () => _showChangePasswordDialog(context),
@@ -109,7 +100,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       leading: const Icon(
                         Icons.help_outline,
-                        color: AppTheme.teal,
+                        color: AppTheme.lime,
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () {
@@ -153,7 +144,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           leading: const Icon(
                             Icons.radar_rounded,
-                            color: AppTheme.teal,
+                            color: AppTheme.lime,
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -162,7 +153,7 @@ class SettingsScreen extends StatelessWidget {
                                 market.searchRangeLabel,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: AppTheme.tealLight,
+                                  color: AppTheme.lime,
                                 ),
                               ),
                               const Icon(Icons.chevron_right, size: 20),
@@ -200,7 +191,7 @@ class SettingsScreen extends StatelessWidget {
                         notificationProvider.notificationsEnabled
                             ? Icons.notifications_active
                             : Icons.notifications_off,
-                        color: AppTheme.teal,
+                        color: AppTheme.lime,
                       ),
                       value: notificationProvider.notificationsEnabled,
                       onChanged: (value) {
@@ -228,12 +219,12 @@ class SettingsScreen extends StatelessWidget {
                         '1.0.0',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.teal,
+                          color: AppTheme.lime,
                         ),
                       ),
                       leading: const Icon(
                         Icons.info_outline,
-                        color: AppTheme.teal,
+                        color: AppTheme.lime,
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -252,7 +243,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       leading: const Icon(
                         Icons.description,
-                        color: AppTheme.teal,
+                        color: AppTheme.lime,
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () {},
@@ -354,7 +345,7 @@ class SettingsScreen extends StatelessWidget {
                           ? Icons.radio_button_checked
                           : Icons.radio_button_off,
                       color: r.$1 == market.searchRadiusKm
-                          ? AppTheme.tealLight
+                          ? AppTheme.lime
                           : Colors.white38,
                     ),
                     title: Text(
@@ -376,7 +367,7 @@ class SettingsScreen extends StatelessWidget {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppTheme.tealLight,
+                              color: AppTheme.lime,
                             ),
                           )
                         : null,
@@ -507,7 +498,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.lock_reset_rounded,
-                color: AppTheme.teal,
+                color: AppTheme.lime,
                 size: 32,
               ),
             ),
@@ -606,7 +597,7 @@ class SettingsScreen extends StatelessWidget {
                                   : 'Failed to update password',
                             ),
                             backgroundColor: success
-                                ? AppTheme.teal
+                                ? AppTheme.leaf
                                 : Colors.redAccent,
                             behavior: SnackBarBehavior.floating,
                             shape: RoundedRectangleBorder(
@@ -619,7 +610,7 @@ class SettingsScreen extends StatelessWidget {
                   },
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    backgroundColor: AppTheme.teal,
+                    backgroundColor: AppTheme.lime,
                   ),
                   child: const Text('Update'),
                 ),

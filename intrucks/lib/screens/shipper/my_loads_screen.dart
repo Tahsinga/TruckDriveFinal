@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/truck_types.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import '../../widgets/status_pill.dart';
@@ -9,11 +10,11 @@ import 'load_bids_screen.dart';
 import 'post_load_screen.dart';
 import '../trips/trip_track_screen.dart';
 
-/// Brighter green used for accents in dark mode (teal is too dim on dark grey).
-const _darkAccent = Color(0xFF5DD3A8);
+/// Accent in dark mode.
+const _darkAccent = AppTheme.lime;
 
 Color _accentOf(BuildContext context) =>
-    AppTheme.isDark(context) ? _darkAccent : AppTheme.teal;
+    AppTheme.isDark(context) ? _darkAccent : AppTheme.leaf;
 
 class MyLoadsScreen extends StatefulWidget {
   const MyLoadsScreen({super.key});
@@ -67,7 +68,7 @@ class _MyLoadsScreenState extends State<MyLoadsScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background(context),
       body: RefreshIndicator(
-        color: AppTheme.teal,
+        color: AppTheme.lime,
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -132,7 +133,7 @@ class _MyLoadsScreenState extends State<MyLoadsScreen> {
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
-                  child: CircularProgressIndicator(color: AppTheme.teal),
+                  child: CircularProgressIndicator(color: AppTheme.lime),
                 ),
               )
             else if (visibleLoads.isEmpty)
@@ -192,14 +193,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppTheme.teal, AppTheme.tealLight],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-      ),
+      decoration: AppTheme.photoHeader('login', radius: 24),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -215,12 +209,7 @@ class _Header extends StatelessWidget {
                       children: [
                         const Text(
                           'My Loads',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
+                          style: AppTheme.headline,
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -544,7 +533,7 @@ class _LoadCard extends StatelessWidget {
   Color _statusColor(bool dark) {
     switch (load.status) {
       case 'open':
-        return dark ? _darkAccent : AppTheme.teal;
+        return dark ? _darkAccent : AppTheme.leaf;
       case 'assigned':
       case 'picked_up':
       case 'in_transit':
@@ -568,7 +557,7 @@ class _LoadCard extends StatelessWidget {
       if (load.weightKg.trim().isNotEmpty)
         (Icons.scale_outlined, '${load.weightKg} kg'),
       if (load.requiredTruckType.trim().isNotEmpty)
-        (Icons.local_shipping_outlined, load.requiredTruckType),
+        (Icons.local_shipping_outlined, truckTypeLabel(load.requiredTruckType)),
       if (load.pickupDate.trim().isNotEmpty)
         (Icons.event_outlined, load.pickupDate),
     ];
@@ -810,14 +799,14 @@ class _LoadCard extends StatelessWidget {
                         icon: const _LiveDot(),
                         label: const Text('Track trip'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.teal,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppTheme.lime,
+                          foregroundColor: AppTheme.ink,
                           minimumSize: const Size(0, 38),
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          textStyle: const TextStyle(
+                          textStyle: const TextStyle(fontFamily: 'Figtree', 
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
@@ -934,7 +923,7 @@ class _LiveDotState extends State<_LiveDot>
         width: 9,
         height: 9,
         decoration: const BoxDecoration(
-          color: Color(0xFF2ECC71),
+          color: AppTheme.ink,
           shape: BoxShape.circle,
         ),
       ),

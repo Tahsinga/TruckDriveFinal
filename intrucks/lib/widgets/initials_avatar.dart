@@ -35,8 +35,8 @@ class InitialsAvatar extends StatelessWidget {
 
   Color get _background {
     const palette = [
-      AppTheme.teal,
-      AppTheme.tealLight,
+      AppTheme.leaf,
+      Color(0xFF4A5A42),
       AppTheme.amberDark,
       Color(0xFF3D6FB4),
       Color(0xFF8452B0),

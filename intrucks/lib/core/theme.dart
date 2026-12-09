@@ -1,33 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' show TileBuilder;
-import 'package:google_fonts/google_fonts.dart';
 
 import 'config.dart';
 
-/// Dynamic Teal & Amber design system — clean, modern, freight-friendly.
+/// innTruck design system: black, lime and white, as on the opening pages.
+///
+/// [lime] is the brand colour for buttons, icons and highlights; anything
+/// drawn on top of it must be [ink], not white. [leaf] is the darker green to
+/// use behind white text. [amber] is kept for meaning: loads on the map,
+/// trips in progress, warnings.
 class AppTheme {
-  static const Color teal = Color(0xFF0F6E56);
-  static const Color tealLight = Color(0xFF1D9E75);
-  static const Color tealSurface = Color(0xFFE1F5EE);
+  static const Color lime = Color(0xFF87EE3D);
+  static const Color limeSurface = Color(0xFFEAF9DC);
+  static const Color leaf = Color(0xFF2B720C);
   static const Color amber = Color(0xFFEF9F27);
   static const Color amberDark = Color(0xFFBA7517);
-  static const Color ink = Color(0xFF18201D);
+  static const Color ink = Color(0xFF0B0D0A);
   static const Color slate = Color(0xFF5F6B66);
-  static const Color bg = Color(0xFFF6F8F7);
+  static const Color bg = Color(0xFFF2F5EF);
 
-  static const Color darkBg = Color(0xFF0F1512);
-  static const Color darkSurface = Color(0xFF18201D);
-  static const Color darkSurfaceHigh = Color(0xFF202A26);
-  static const Color darkBorder = Color(0xFF2D3A35);
+  static const Color darkBg = ink;
+  static const Color darkSurface = Color(0xFF151813);
+  static const Color darkSurfaceHigh = Color(0xFF1F241C);
+  static const Color darkBorder = Color(0xFF343A30);
 
-  /// Background for the opening pages (splash, connect, login, sign up):
-  /// the same deep green as inside the app, with a soft teal glow at the top.
-  static const LinearGradient welcomeGradient = LinearGradient(
-    begin: Alignment.topRight,
-    end: Alignment.bottomLeft,
-    colors: [Color(0xFF173A2F), Color(0xFF12201B), darkBg],
-    stops: [0.0, 0.45, 1.0],
+  /// Big page titles.
+  static const TextStyle headline = TextStyle(
+    fontFamily: 'Archivo',
+    fontWeight: FontWeight.w800,
+    fontSize: 28,
+    height: 1.1,
+    letterSpacing: -0.9,
+    color: Colors.white,
   );
+
+  /// Page header: a darkened truck photo from assets/welcome, so white text
+  /// on top stays readable.
+  static BoxDecoration photoHeader(String name, {double radius = 0}) =>
+      BoxDecoration(
+        color: ink,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
+        image: DecorationImage(
+          image: AssetImage('assets/welcome/$name.jpg'),
+          fit: BoxFit.cover,
+          colorFilter: const ColorFilter.mode(
+            Color(0xBF0B0D0A),
+            BlendMode.srcOver,
+          ),
+        ),
+      );
 
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -44,7 +65,7 @@ class AppTheme {
   static Color border(BuildContext context) =>
       isDark(context) ? darkBorder : const Color(0xFFE2E8E5);
   static Color softAccent(BuildContext context) =>
-      isDark(context) ? teal.withValues(alpha: 0.22) : tealSurface;
+      isDark(context) ? lime.withValues(alpha: 0.14) : limeSurface;
 
   static bool get hasMapTilerKey => AppConfig.mapTilerKey.isNotEmpty;
 
@@ -107,7 +128,8 @@ class AppTheme {
   static ThemeData light(Color primary) {
     final base = ThemeData(
       useMaterial3: true,
-      textTheme: GoogleFonts.robotoTextTheme(),
+      fontFamily: 'Figtree',
+      textTheme: ThemeData.light().textTheme.apply(fontFamily: 'Figtree'),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         primary: primary,
@@ -125,13 +147,14 @@ class AppTheme {
   static ThemeData dark(Color primary) {
     final base = ThemeData(
       useMaterial3: true,
-      textTheme: GoogleFonts.robotoTextTheme(ThemeData.dark().textTheme),
+      fontFamily: 'Figtree',
+      textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Figtree'),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         primary: primary,
         secondary: amber,
         surface: darkSurface,
-        onPrimary: Colors.white,
+        onPrimary: ink,
         onSecondary: ink,
         onSurface: Colors.white,
         brightness: Brightness.dark,
@@ -168,20 +191,26 @@ class AppTheme {
         foregroundColor: primaryTextColor,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: headline.copyWith(
           color: primaryTextColor,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
+          fontSize: 21,
+          letterSpacing: -0.5,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: Colors.white,
+          foregroundColor: ink,
           minimumSize: const Size.fromHeight(52),
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -189,8 +218,14 @@ class AppTheme {
           foregroundColor: primary,
           minimumSize: const Size.fromHeight(52),
           side: BorderSide(color: primary, width: 1.4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -204,15 +239,15 @@ class AppTheme {
           vertical: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: primary, width: 1.6),
         ),
       ),
@@ -221,12 +256,12 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: borderColor),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: isDark ? primary.withValues(alpha: 0.2) : tealSurface,
+        backgroundColor: isDark ? primary.withValues(alpha: 0.16) : limeSurface,
         selectedColor: isDark
             ? primary.withValues(alpha: 0.38)
             : primary.withValues(alpha: 0.16),
@@ -234,27 +269,40 @@ class AppTheme {
             ? primary.withValues(alpha: 0.38)
             : primary.withValues(alpha: 0.16),
         labelStyle: TextStyle(
+          fontFamily: 'Figtree',
           color: isDark ? Colors.white : primary,
           fontWeight: FontWeight.w600,
         ),
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: primaryTextColor,
-        titleTextStyle: TextStyle(color: primaryTextColor),
-        subtitleTextStyle: TextStyle(color: secondaryTextColor),
+        titleTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 16,
+          color: primaryTextColor,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 14,
+          color: secondaryTextColor,
+        ),
       ),
       dividerTheme: DividerThemeData(color: borderColor, thickness: 1),
       dialogTheme: DialogThemeData(
         backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: TextStyle(
+        titleTextStyle: headline.copyWith(
           color: primaryTextColor,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontSize: 21,
+          letterSpacing: -0.5,
         ),
-        contentTextStyle: TextStyle(color: secondaryTextColor, fontSize: 14),
+        contentTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          color: secondaryTextColor,
+          fontSize: 14,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -293,16 +341,19 @@ class AppTheme {
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: Colors.white,
+        foregroundColor: ink,
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: surfaceColor,
         surfaceTintColor: Colors.transparent,
-        textStyle: TextStyle(color: primaryTextColor),
+        textStyle: TextStyle(fontFamily: 'Figtree', color: primaryTextColor),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark ? darkSurfaceHigh : ink,
-        contentTextStyle: const TextStyle(color: Colors.white),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Figtree',
+          color: Colors.white,
+        ),
         behavior: SnackBarBehavior.floating,
       ),
       switchTheme: SwitchThemeData(
@@ -321,7 +372,7 @@ class AppTheme {
         backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
         headerBackgroundColor: primary,
-        headerForegroundColor: Colors.white,
+        headerForegroundColor: ink,
       ),
     );
   }

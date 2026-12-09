@@ -16,12 +16,12 @@ import '../services/messaging_service.dart';
 import '../widgets/initials_avatar.dart';
 
 // Chat palette (dark).
-const _chatBg = Color(0xFF0B1410);
-const _outgoing = Color(0xFF0F5E4A);
-const _incoming = Color(0xFF1F2A26);
-const _accent = Color(0xFF5DD3A8);
-const _timeOut = Color(0xFFB7D8CD);
-const _timeIn = Color(0xFF8A9A94);
+const _chatBg = AppTheme.darkBg;
+const _outgoing = Color(0xFF2A5516);
+const _incoming = AppTheme.darkSurfaceHigh;
+const _accent = AppTheme.lime;
+const _timeOut = Color(0xFFCBDDBF);
+const _timeIn = Color(0xFF9CA495);
 
 /// Total new chat messages, for badges outside the chat page (Profile ▸
 /// Messages). Updated by the chat page, and by [refreshChatUnreadTotal].
@@ -1499,7 +1499,7 @@ class BasicState extends State<Basic> {
               duration: const Duration(milliseconds: 150),
               scale: _hasText ? 1 : 0.92,
               child: Material(
-                color: _hasText ? AppTheme.teal : AppTheme.darkSurfaceHigh,
+                color: _hasText ? AppTheme.lime : AppTheme.darkSurfaceHigh,
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
@@ -1510,7 +1510,7 @@ class BasicState extends State<Basic> {
                     child: Icon(
                       Icons.send_rounded,
                       size: 22,
-                      color: _hasText ? Colors.white : Colors.white38,
+                      color: _hasText ? AppTheme.ink : Colors.white38,
                     ),
                   ),
                 ),
@@ -1926,7 +1926,7 @@ class _SupportAvatar extends StatelessWidget {
       height: size,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        color: Color(0xFF12B3A6),
+        color: AppTheme.leaf,
       ),
       child: Icon(Icons.support_agent, color: Colors.white, size: size * 0.56),
     );

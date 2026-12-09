@@ -7,7 +7,7 @@ import '../providers/market_provider.dart';
 import 'initials_avatar.dart';
 
 const _star = Color(0xFFF5B301);
-const _green = Color(0xFF5DD3A8);
+const _green = AppTheme.lime;
 
 /// "How was the trip?" -- tap 1 to 5 stars, pick a few quick words, add an
 /// optional note, send. Returns the stars given, or null if skipped.
@@ -233,12 +233,12 @@ class _RateSheetState extends State<_RateSheet> {
               ElevatedButton(
                 onPressed: _score == 0 || _sending ? null : _send,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.teal,
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppTheme.lime,
+                  foregroundColor: AppTheme.ink,
                   disabledBackgroundColor: AppTheme.darkSurfaceHigh,
                   minimumSize: const Size.fromHeight(52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 child: _sending
                     ? const SizedBox(

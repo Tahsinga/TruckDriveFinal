@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/theme.dart';
+
 /// Shared look of the opening pages (splash, welcome, login, sign up, email
 /// code, password reset): black, lime and white, big headlines over photos.
 class Brand {
   static const String name = 'innTruck';
-  static const Color lime = Color(0xFF87EE3D);
-  static const Color ink = Color(0xFF0B0D0A);
+  static const Color lime = AppTheme.lime;
+  static const Color ink = AppTheme.ink;
   static const Color field = Color(0xFF191D17);
   static const Color line = Color(0xFF3B4237);
   static const Color soft = Color(0xFFC3CABD);

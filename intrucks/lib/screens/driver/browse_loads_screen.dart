@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/truck_types.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import '../../widgets/eta_picker.dart';
@@ -18,7 +19,7 @@ class BrowseLoadsScreen extends StatefulWidget {
   State<BrowseLoadsScreen> createState() => _BrowseLoadsScreenState();
 }
 
-const _accentGreen = Color(0xFF5DD3A8);
+const _accentGreen = AppTheme.lime;
 
 enum _Sort { newest, budget, pickup }
 
@@ -176,7 +177,7 @@ class _BrowseLoadsScreenState extends State<BrowseLoadsScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  '${load.origin}  →  ${load.destination}',
+                                  '${load.originCity}  →  ${load.destinationCity}',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -291,7 +292,7 @@ class _BrowseLoadsScreenState extends State<BrowseLoadsScreen> {
                                       content: Text(ok
                                           ? 'Offer sent to the shipper.'
                                           : (m.error ?? 'Could not send your offer.')),
-                                      backgroundColor: ok ? AppTheme.teal : Colors.redAccent,
+                                      backgroundColor: ok ? AppTheme.leaf : Colors.redAccent,
                                     ),
                                   );
                                 },
@@ -305,13 +306,13 @@ class _BrowseLoadsScreenState extends State<BrowseLoadsScreen> {
                               : const Icon(Icons.send_rounded, size: 18),
                           label: Text(sending ? 'Sending…' : 'Send offer'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.teal,
-                            foregroundColor: Colors.white,
+                            backgroundColor: AppTheme.lime,
+                            foregroundColor: AppTheme.ink,
                             minimumSize: const Size.fromHeight(54),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
                             textStyle:
-                                const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -506,14 +507,7 @@ class _RequestsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppTheme.teal, AppTheme.tealLight],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-      ),
+      decoration: AppTheme.photoHeader('register', radius: 24),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -529,12 +523,7 @@ class _RequestsHeader extends StatelessWidget {
                       children: [
                         const Text(
                           'Requests',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
+                          style: AppTheme.headline,
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -774,7 +763,7 @@ class _OpenLoadCard extends StatelessWidget {
     required this.onTogglePin,
   });
 
-  static const _accent = Color(0xFF5DD3A8);
+  static const _accent = AppTheme.lime;
 
   String _pickup() {
     final raw = load.pickupDate.trim();
@@ -800,7 +789,7 @@ class _OpenLoadCard extends StatelessWidget {
       (Icons.event_rounded, _pickup()),
       if (load.weightKg.trim().isNotEmpty) (Icons.scale_rounded, '${load.weightKg} kg'),
       if (load.requiredTruckType.trim().isNotEmpty)
-        (Icons.local_shipping_rounded, load.requiredTruckType),
+        (Icons.local_shipping_rounded, truckTypeLabel(load.requiredTruckType)),
       if (distance != null) (Icons.straighten_rounded, distance),
       if (load.isMultiStop) (Icons.alt_route_rounded, '${load.stops.length} stops'),
     ];
@@ -1007,14 +996,14 @@ class _OpenLoadCard extends StatelessWidget {
                     ElevatedButton(
                       onPressed: onBid,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.teal,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppTheme.lime,
+                        foregroundColor: AppTheme.ink,
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         minimumSize: const Size(0, 40),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                        textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700),
                       ),
                       child: Text(onBid == null ? 'On a trip' : 'Bid now'),
                     ),

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Matches AppTheme.darkBg so there is no white flash before / behind Flutter. -->
-    <color name="app_dark_bg">#0F1512</color>
+    <color name="app_dark_bg">#0B0D0A</color>
     <!-- Behind the launcher icon. -->
     <color name="icon_bg">#0B0D0A</color>
 </resources>

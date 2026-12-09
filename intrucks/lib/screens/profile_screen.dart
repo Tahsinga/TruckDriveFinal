@@ -20,7 +20,7 @@ class ProfilePage extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
-            backgroundColor: AppTheme.teal,
+            backgroundColor: AppTheme.darkBg,
             foregroundColor: Colors.white,
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(
@@ -29,16 +29,7 @@ class ProfilePage extends StatelessWidget {
             ),
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(12),
-                  ),
-                  gradient: LinearGradient(
-                    colors: [AppTheme.teal, AppTheme.tealLight],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
+                decoration: AppTheme.photoHeader('truck', radius: 12),
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -46,7 +37,7 @@ class ProfilePage extends StatelessWidget {
                       const SizedBox(height: 40),
                       CircleAvatar(
                         radius: 50,
-                        backgroundColor: AppTheme.amber,
+                        backgroundColor: AppTheme.lime,
                         child: Text(
                           (currentUser?.username ?? 'U')[0].toUpperCase(),
                           style: const TextStyle(

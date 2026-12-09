@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/truck_types.dart';
 import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/route_service.dart';
@@ -12,7 +13,7 @@ import '../../widgets/full_screen_image.dart';
 import '../../widgets/status_pill.dart';
 import 'load_bids_screen.dart';
 
-const _accent = Color(0xFF5DD3A8);
+const _accent = AppTheme.lime;
 const _muted = Colors.white70;
 
 /// Full details of a load, for drivers (with "Place a bid") and for the
@@ -233,13 +234,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
             )
           : FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppTheme.teal, AppTheme.tealLight],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
+                decoration: AppTheme.photoHeader('register'),
                 child: Stack(
                   children: [
                     Positioned(
@@ -261,7 +256,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '${load.origin}  →  ${load.destination}',
+                              '${load.originCity}  →  ${load.destinationCity}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -369,7 +364,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
       (Icons.scale_rounded, 'Weight',
           load.weightKg.trim().isEmpty ? 'Not set' : '${load.weightKg} kg'),
       (Icons.local_shipping_rounded, 'Truck needed',
-          load.requiredTruckType.trim().isEmpty ? 'Any' : load.requiredTruckType),
+          load.requiredTruckType.trim().isEmpty ? 'Any' : truckTypeLabel(load.requiredTruckType)),
       (Icons.inventory_2_rounded, 'Cargo',
           load.cargoType.trim().isEmpty ? 'Not set' : load.cargoType),
       (Icons.straighten_rounded, 'Distance',
@@ -615,7 +610,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
         children: [
           CircleAvatar(
             radius: 24,
-            backgroundColor: AppTheme.teal,
+            backgroundColor: AppTheme.leaf,
             child: Text(
               (s.username.isNotEmpty ? s.username[0] : '?').toUpperCase(),
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
@@ -720,11 +715,11 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
       icon: Icon(icon, size: 20),
       label: Text(label),
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppTheme.teal,
-        foregroundColor: Colors.white,
+        backgroundColor: AppTheme.lime,
+        foregroundColor: AppTheme.ink,
         minimumSize: const Size.fromHeight(54),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
       ),
     );
     return Container(
