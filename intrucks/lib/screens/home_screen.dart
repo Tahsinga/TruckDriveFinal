@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
 import '../widgets/home_nav_bar.dart';
+import '../widgets/loads_icon.dart';
 import '../widgets/rate_sheet.dart';
 import 'calling_screen.dart';
 import 'driver/browse_loads_screen.dart';
@@ -210,7 +211,10 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, unread, _) => HomeNavBar(
               items: [
                 isShipper
-                    ? const HomeNavItem(Icons.inventory_2_outlined, Icons.inventory_2, 'My Loads')
+                    ? HomeNavItem.custom(
+                        (active, color) => LoadsIcon(size: 26, color: color, filled: active),
+                        'My Loads',
+                      )
                     : const HomeNavItem(Icons.explore_outlined, Icons.explore, 'Requests'),
                 const HomeNavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
                 HomeNavItem(

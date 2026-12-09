@@ -4,14 +4,22 @@ import 'package:flutter/services.dart';
 import '../core/theme.dart';
 
 class HomeNavItem {
-  final IconData icon;
-  final IconData activeIcon;
+  final IconData? icon;
+  final IconData? activeIcon;
+
+  /// Draws a custom icon instead of [icon] / [activeIcon].
+  final Widget Function(bool active, Color color)? iconBuilder;
   final String label;
 
   /// Unread count shown on the icon; hidden at 0.
   final int badge;
 
-  const HomeNavItem(this.icon, this.activeIcon, this.label, {this.badge = 0});
+  const HomeNavItem(this.icon, this.activeIcon, this.label, {this.badge = 0})
+    : iconBuilder = null;
+
+  const HomeNavItem.custom(this.iconBuilder, this.label, {this.badge = 0})
+    : icon = null,
+      activeIcon = null;
 }
 
 /// Floating bottom bar. A lime highlight slides to the chosen tab, and the
@@ -141,7 +149,9 @@ class HomeNavBar extends StatelessWidget {
                   ),
                   backgroundColor: _red,
                   textColor: Colors.white,
-                  child: Icon(active ? item.activeIcon : item.icon, size: 25, color: color),
+                  child:
+                      item.iconBuilder?.call(active, color) ??
+                      Icon(active ? item.activeIcon : item.icon, size: 25, color: color),
                 ),
                 const SizedBox(height: 3),
                 Flexible(
