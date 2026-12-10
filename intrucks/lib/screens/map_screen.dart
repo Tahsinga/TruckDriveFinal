@@ -61,8 +61,8 @@ class _MapScreenState extends State<MapScreen>
   bool _manualLoadSelection = false;
   bool _openLoadsFetched = false;
   bool _isSearching = false;
-  // The truck button opens the list of nearby trucks. Their pins are
-  // always on the map.
+  // The truck button opens the sheet of nearby trucks (true while open).
+  // Their pins are always on the map.
   bool _showDrivers = false;
 
   // Driver map: floating list of load locations, and the one in focus.
@@ -791,6 +791,32 @@ class _MapScreenState extends State<MapScreen>
     if (_showLoadList && loads.isNotEmpty) _fitLoads(loads);
   }
 
+  /// Shipper: the trucks near me, in a sheet that slides up over the map.
+  /// It shows straight away from what the map already has (refreshed every
+  /// few seconds) and keeps updating while open.
+  Future<void> _openDriversSheet() async {
+    HapticFeedback.selectionClick();
+    setState(() => _showDrivers = true);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      builder: (_) => _DriversSheet(
+        onShowAll: (drivers) {
+          Navigator.pop(context);
+          _fitLoads(drivers);
+        },
+        onPick: (m) {
+          Navigator.pop(context);
+          _animatedMapMove(_glidePos(m.id, LatLng(m.lat, m.lng)), 16);
+          _showMarkerDetails(m);
+        },
+      ),
+    );
+    if (mounted) setState(() => _showDrivers = false);
+  }
+
   /// Zoom out to show every load (and the driver).
   void _fitLoads(List<NearbyMarker> loads) {
     final pts = [?_me, for (final l in loads) LatLng(l.lat, l.lng)];
@@ -1159,7 +1185,6 @@ class _MapScreenState extends State<MapScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isDriver = context.watch<AuthProvider>().user?.isDriver ?? false;
     final market = context.watch<MarketProvider>();
     final center = _me ?? _fallback;
@@ -1258,21 +1283,10 @@ class _MapScreenState extends State<MapScreen>
             Positioned(
               right: 20,
               top: MediaQuery.of(context).padding.top + 175,
-              child: FloatingActionButton.small(
-                heroTag: 'toggle_drivers',
-                onPressed: () {
-                  setState(() => _showDrivers = !_showDrivers);
-                  if (_showDrivers) _loadNearby();
-                },
-                backgroundColor: _showDrivers
-                    ? AppTheme.lime
-                    : theme.colorScheme.surface.withValues(alpha: 0.9),
-                foregroundColor: _showDrivers ? AppTheme.ink : AppTheme.lime,
-                child: AppIcon(
-                  _showDrivers
-                      ? Icons.local_shipping
-                      : Icons.local_shipping_outlined,
-                ),
+              child: _TrucksButton(
+                count: market.nearby.where((m) => m.type == 'driver').length,
+                open: _showDrivers,
+                onTap: _openDriversSheet,
               ),
             ),
           Positioned(
@@ -1444,16 +1458,6 @@ class _MapScreenState extends State<MapScreen>
                     onBid: (m) => m.load != null
                         ? _openBidSheet(m.load!)
                         : _fetchAndBid(m.id),
-                  ),
-                if (!isDriver &&
-                    _showDrivers &&
-                    market.nearby.any((m) => m.type == 'driver') &&
-                    !_isSearching)
-                  _NearbyDriversOverlay(
-                    markers: market.nearby
-                        .where((m) => m.type == 'driver')
-                        .toList(),
-                    onTap: (m) => _showMarkerDetails(m),
                   ),
                 // The page runs behind the nav bar; keep the driver's live
                 // request cards above the whole bar.
@@ -2090,170 +2094,333 @@ class _ActiveLoadBrief extends StatelessWidget {
   }
 }
 
-class _NearbyDriversOverlay extends StatelessWidget {
-  final List<NearbyMarker> markers;
-  final Function(NearbyMarker) onTap;
-  const _NearbyDriversOverlay({required this.markers, required this.onTap});
+/// Map button: a truck with how many are near, lit while the sheet is open.
+class _TrucksButton extends StatelessWidget {
+  final int count;
+  final bool open;
+  final VoidCallback onTap;
+  const _TrucksButton({
+    required this.count,
+    required this.open,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 200,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Text(
-              'Available Trucks Nearby',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+    return Semantics(
+      button: true,
+      label: '$count trucks near you',
+      child: Material(
+        color: open ? AppTheme.lime : AppTheme.darkSurface,
+        shape: const CircleBorder(),
+        elevation: 4,
+        shadowColor: Colors.black54,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 50,
+            height: 50,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                TruckIcon(size: 26, color: open ? AppTheme.ink : AppTheme.lime),
+                if (count > 0)
+                  Positioned(
+                    top: -4,
+                    right: -4,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (c, a) =>
+                          ScaleTransition(scale: a, child: c),
+                      child: Container(
+                        key: ValueKey(count),
+                        constraints: const BoxConstraints(minWidth: 20),
+                        height: 20,
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppTheme.amber,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppTheme.ink, width: 2),
+                        ),
+                        child: Text(
+                          count > 99 ? '99+' : '$count',
+                          style: const TextStyle(
+                            fontFamily: 'Figtree',
+                            color: AppTheme.ink,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              scrollDirection: Axis.horizontal,
-              itemCount: markers.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _NearbyDriverCard(
-                marker: markers[i],
-                onTap: () => onTap(markers[i]),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _NearbyDriverCard extends StatelessWidget {
-  final NearbyMarker marker;
-  final VoidCallback onTap;
-  const _NearbyDriverCard({required this.marker, required this.onTap});
+/// "Trucks near you": slides up, drag to make it taller or swipe down to
+/// close. Nearest first; one short row per truck, so many fit.
+class _DriversSheet extends StatelessWidget {
+  final void Function(List<NearbyMarker>) onShowAll;
+  final void Function(NearbyMarker) onPick;
+  const _DriversSheet({
+    required this.onShowAll,
+    required this.onPick,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 240,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(
-            color: AppTheme.lime.withValues(alpha: 0.1),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+    final drivers =
+        context
+            .watch<MarketProvider>()
+            .nearby
+            .where((m) => m.type == 'driver')
+            .toList()
+          ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    final n = drivers.length;
+
+    return DraggableScrollableSheet(
+      initialChildSize: n == 0 ? 0.34 : (n <= 3 ? 0.42 : 0.55),
+      minChildSize: 0.25,
+      maxChildSize: 0.9,
+      expand: false,
+      snap: true,
+      builder: (context, scroll) => Container(
+        decoration: const BoxDecoration(
+          color: AppTheme.darkSurface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (marker.image != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      marker.image!,
-                      width: 36,
-                      height: 36,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                else
-                  CircleAvatar(
-                    backgroundColor: _Pal.of(context).tint,
-                    radius: 18,
-                    child: const AppIcon(
-                      Icons.local_shipping,
-                      color: AppTheme.lime,
-                      size: 20,
-                    ),
-                  ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        marker.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
+        child: CustomScrollView(
+          controller: scroll,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 6),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      Row(
-                        children: [
-                          RatingBadge(
-                            average: marker.ratingAvg,
-                            count: marker.ratingCount,
-                            size: 12,
-                            textColor: _Pal.of(context).text,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              marker.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _Pal.of(context).muted,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Trucks near you',
+                                style: TextStyle(
+                                  fontFamily: 'Figtree',
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: AppTheme.lime,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    n == 0
+                                        ? 'Live · none right now'
+                                        : 'Live · $n available '
+                                              '${context.read<MarketProvider>().searchRangeShort}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Figtree',
+                                      color: Colors.white60,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (n > 1)
+                          TextButton.icon(
+                            onPressed: () => onShowAll(drivers),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.lime,
+                            ),
+                            icon: const Icon(Icons.zoom_out_map_rounded, size: 18),
+                            label: const Text(
+                              'See all on map',
+                              style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
-                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (n == 0)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(32, 8, 32, 32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Opacity(opacity: 0.5, child: TruckIcon(size: 48)),
+                      SizedBox(height: 12),
+                      Text(
+                        'No trucks nearby at the moment',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Drivers appear here as soon as they start work '
+                        'near you. Post a load and they will see it.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white60, fontSize: 13),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            const Spacer(),
-            Row(
-              children: [
-                const Icon(
-                  Icons.near_me_rounded,
-                  size: 13,
-                  color: AppTheme.amber,
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  4,
+                  12,
+                  16 + MediaQuery.of(context).padding.bottom,
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  '${formatKm(marker.distanceKm)} · '
-                  '${formatMinutes(estimateDriveMinutes(marker.distanceKm))} away',
-                  style: TextStyle(fontSize: 12, color: _Pal.of(context).text),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(
-                  'Tap to Request',
-                  style: TextStyle(
-                    color: AppTheme.lime,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                sliver: SliverList.separated(
+                  itemCount: n,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (_, i) => _DriverRow(
+                    marker: drivers[i],
+                    onTap: () => onPick(drivers[i]),
                   ),
                 ),
-                Icon(Icons.chevron_right, color: AppTheme.lime, size: 16),
-              ],
-            ),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One truck in the sheet: its icon facing its direction, name and rating,
+/// and how far away.
+class _DriverRow extends StatelessWidget {
+  final NearbyMarker marker;
+  final VoidCallback onTap;
+  const _DriverRow({required this.marker, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = marker.subtitle.startsWith('@')
+        ? marker.subtitle.substring(1)
+        : marker.subtitle;
+    return Material(
+      color: Colors.white.withValues(alpha: 0.04),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: AppTheme.lime.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Center(
+                  child: SmoothTurn(
+                    degrees:
+                        marker.heading ?? MapTruck.turnsFor(marker.id) * 360,
+                    child: const MapTruck(length: 34),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? 'Driver' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Figtree',
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    RatingBadge(
+                      average: marker.ratingAvg,
+                      count: marker.ratingCount,
+                      size: 12,
+                      textColor: Colors.white70,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatMinutes(estimateDriveMinutes(marker.distanceKm)),
+                    style: const TextStyle(
+                      fontFamily: 'Figtree',
+                      color: AppTheme.lime,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    '${formatKm(marker.distanceKm)} away',
+                    style: const TextStyle(
+                      fontFamily: 'Figtree',
+                      color: Colors.white54,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Colors.white38,
+              ),
+            ],
+          ),
         ),
       ),
     );
