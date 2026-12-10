@@ -934,7 +934,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(tiles[i].$1, size: 16, color: _deliveryColor),
+                  AppIcon(tiles[i].$1, size: 16, color: _deliveryColor),
                   const SizedBox(height: 6),
                   Text(
                     tiles[i].$3,

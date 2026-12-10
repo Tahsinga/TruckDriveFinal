@@ -991,7 +991,9 @@ class _MapScreenState extends State<MapScreen>
         icon: isDriverPin
             ? Icons.local_shipping_rounded
             : Icons.inventory_2_rounded,
-        image: image,
+        // Loads always show the parcel icon on the map (their photo is on
+        // the card), so every load looks the same at a glance.
+        image: isDriverPin ? image : null,
         label: label,
         highlighted: highlighted,
         onTap: onTap,
@@ -3626,7 +3628,7 @@ class _LabeledPin extends StatelessWidget {
             ),
           ],
         ),
-        child: AppIcon(icon, color: AppTheme.ink, size: 20),
+        child: Center(child: AppIcon(icon, color: AppTheme.ink, size: 28)),
       );
     }
     return Container(
