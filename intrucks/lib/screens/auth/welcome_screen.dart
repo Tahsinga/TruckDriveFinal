@@ -195,7 +195,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                       style: Brand.headline.copyWith(
                         fontSize: 44,
-                        letterSpacing: -1.5,
+                        letterSpacing: -1.2,
                         height: 1,
                       ),
                     ),

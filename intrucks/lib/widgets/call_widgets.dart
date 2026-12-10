@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'map_truck.dart';
 
 /// Shared look for the call screens (outgoing/active call and incoming call).
 
@@ -47,7 +48,7 @@ class CallRoundButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: SizedBox(width: size, height: size, child: Icon(icon, color: fg, size: size * 0.45)),
+            child: SizedBox(width: size, height: size, child: AppIcon(icon, color: fg, size: size * 0.45)),
           ),
         ),
         const SizedBox(height: 8),

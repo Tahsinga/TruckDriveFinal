@@ -24,13 +24,13 @@ class AppTheme {
   static const Color darkSurfaceHigh = Color(0xFF1F241C);
   static const Color darkBorder = Color(0xFF343A30);
 
-  /// Big page titles.
+  /// Big page titles, in Figtree like the rest of the app.
   static const TextStyle headline = TextStyle(
-    fontFamily: 'Archivo',
+    fontFamily: 'Figtree',
     fontWeight: FontWeight.w800,
     fontSize: 28,
-    height: 1.1,
-    letterSpacing: -0.9,
+    height: 1.15,
+    letterSpacing: -0.6,
     color: Colors.white,
   );
 
@@ -194,7 +194,7 @@ class AppTheme {
         titleTextStyle: headline.copyWith(
           color: primaryTextColor,
           fontSize: 21,
-          letterSpacing: -0.5,
+          letterSpacing: -0.3,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -296,7 +296,7 @@ class AppTheme {
         titleTextStyle: headline.copyWith(
           color: primaryTextColor,
           fontSize: 21,
-          letterSpacing: -0.5,
+          letterSpacing: -0.3,
         ),
         contentTextStyle: TextStyle(
           fontFamily: 'Figtree',

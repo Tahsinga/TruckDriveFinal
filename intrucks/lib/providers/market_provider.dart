@@ -25,6 +25,7 @@ class MarketProvider extends ChangeNotifier {
 
   MarketProvider() {
     _loadPins();
+    _loadAnswered();
     _ratingAskedLoaded = _loadRatingAsked();
     _loadSearchRange();
   }
@@ -194,6 +195,12 @@ class MarketProvider extends ChangeNotifier {
   /// the Requests page; this only hides the popup (for this session).
   final Set<int> dismissedRequestIds = {};
 
+  /// Loads this driver sent an offer on (this session). Their popups close
+  /// on the map; Requests marks them "Offer sent".
+  final Set<int> offeredLoadIds = {};
+
+  bool hasOffered(int loadId) => offeredLoadIds.contains(loadId);
+
   /// Loads the driver pinned in the Requests page (kept across restarts).
   final Set<int> pinnedLoadIds = {};
 
@@ -209,6 +216,70 @@ class MarketProvider extends ChangeNotifier {
     try {
       await _storage.write(key: _pinsKey, value: pinnedLoadIds.join(','));
     } catch (_) {}
+  }
+
+  // ---- Driver: "You got the job" answers -----------------------------------
+  static const _answeredKey = 'answered_trip_ids';
+
+  /// Trips this driver already said Yes to (kept across restarts), so the
+  /// job screen doesn't ring again for them.
+  final Set<int> answeredTripIds = {};
+  bool answeredLoaded = false;
+
+  /// A newly assigned trip the driver hasn't confirmed yet, if any.
+  Trip? get tripAwaitingAnswer {
+    if (!answeredLoaded) return null;
+    for (final t in trips) {
+      if (t.status == 'assigned' && !answeredTripIds.contains(t.id)) return t;
+    }
+    return null;
+  }
+
+  Future<void> _loadAnswered() async {
+    try {
+      final raw = await _storage.read(key: _answeredKey);
+      if (raw != null && raw.isNotEmpty) {
+        answeredTripIds.addAll(
+          raw.split(',').map(int.tryParse).whereType<int>(),
+        );
+      }
+    } catch (_) {}
+    answeredLoaded = true;
+    notifyListeners();
+  }
+
+  Future<void> _markAnswered(int tripId) async {
+    answeredTripIds.add(tripId);
+    notifyListeners();
+    try {
+      // Keep the list short: only the latest 50.
+      final ids = answeredTripIds.toList();
+      final keep = ids.length > 50 ? ids.sublist(ids.length - 50) : ids;
+      await _storage.write(key: _answeredKey, value: keep.join(','));
+    } catch (_) {}
+  }
+
+  /// "Yes, I'm coming": tells the shipper. Returns an error message or null.
+  Future<String?> confirmTrip(int tripId) async {
+    try {
+      await _api.dio.post('/trips/$tripId/confirm/');
+      await _markAnswered(tripId);
+      return null;
+    } catch (e) {
+      return _serverMessage(e);
+    }
+  }
+
+  /// "No, I can't come": the load goes back to the shipper.
+  Future<String?> declineTrip(int tripId) async {
+    try {
+      await _api.dio.post('/trips/$tripId/decline/');
+      await _markAnswered(tripId);
+      await fetchTrips();
+      return null;
+    } catch (e) {
+      return _serverMessage(e);
+    }
   }
 
   Future<void> _loadPins() async {
@@ -545,6 +616,9 @@ class MarketProvider extends ChangeNotifier {
           'vehicle': vehicleId,
         },
       );
+      offeredLoadIds.add(loadId);
+      dismissedRequestIds.add(loadId);
+      notifyListeners();
       return true;
     } catch (e) {
       error = _serverMessage(e);
@@ -787,11 +861,21 @@ class MarketProvider extends ChangeNotifier {
   }
 
   // ---- Presence / map -----------------------------------------------------
-  Future<bool> pushPresence(double lat, double lng, bool online) async {
+  Future<bool> pushPresence(
+    double lat,
+    double lng,
+    bool online, {
+    double? heading,
+  }) async {
     try {
       await _api.dio.post(
         '/presence/update/',
-        data: {'lat': lat, 'lng': lng, 'is_online': online},
+        data: {
+          'lat': lat,
+          'lng': lng,
+          'is_online': online,
+          'heading': ?heading,
+        },
       );
       return true;
     } catch (e) {
@@ -834,6 +918,7 @@ class MarketProvider extends ChangeNotifier {
           load: m.load != null ? _normalizeLoad(m.load!) : null,
           ratingAvg: m.ratingAvg,
           ratingCount: m.ratingCount,
+          heading: m.heading,
         );
       }).where((m) => _inRange(m.lat, m.lng)).toList();
       notifyListeners();

@@ -11,6 +11,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'complete_trip_screen.dart';
 import 'pod_screen.dart';
+import '../../core/device_heading.dart';
 import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
@@ -24,6 +25,7 @@ import '../../widgets/rating_badge.dart';
 import '../../widgets/status_pill.dart';
 import '../live_voice_call_screen.dart';
 import '../messaging_screen.dart';
+import '../../widgets/map_truck.dart';
 
 // Route colours: truck → pickup, then pickup → drop-off.
 const _toPickupColor = AppTheme.amber;
@@ -69,6 +71,24 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
   bool _follow = true;
   bool _updating = false;
   LatLng? _truck;
+
+  /// Which way the truck is driving (degrees from north); kept while it
+  /// stands still.
+  double? _truckHeading;
+
+  /// Moves the truck to [p], turning it to its direction of travel.
+  void _moveTruck(LatLng p, {double? speed, double? course}) {
+    final h = DeviceHeading.directionOfTravel(
+      lat: p.latitude,
+      lng: p.longitude,
+      speed: speed,
+      course: course,
+      prevLat: _truck?.latitude,
+      prevLng: _truck?.longitude,
+    );
+    if (h != null) _truckHeading = h;
+    _truck = p;
+  }
   double? _speedMps;
   double? _etaSeconds;
   String _status = '';
@@ -85,7 +105,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
   bool _fetchingPickupRoute = false;
 
   static const _fallback = LatLng(-17.8292, 31.0522);
-  static const int _locationShareDistanceMeters = 25;
+  static const int _locationShareDistanceMeters = 10;
   // Re-route to the pickup once the truck has moved this far.
   static const double _rerouteMeters = 400;
 
@@ -279,10 +299,15 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
 
       final p = LatLng((latRaw as num).toDouble(), (lngRaw as num).toDouble());
       final speedRaw = data['speed'];
+      final headingRaw = data['heading'];
       final etaRaw = data['eta_seconds'];
       if (!mounted) return;
       setState(() {
-        _truck = p;
+        _moveTruck(
+          p,
+          speed: speedRaw is num ? speedRaw.toDouble() : null,
+          course: headingRaw is num ? headingRaw.toDouble() : null,
+        );
         if (speedRaw is num) _speedMps = speedRaw.toDouble();
         if (etaRaw is num) _etaSeconds = etaRaw.toDouble();
       });
@@ -319,7 +344,11 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
       final channel = _locationChannel;
       if (channel == null || !_socketConnected || !mounted) return;
       setState(() {
-        _truck = LatLng(position.latitude, position.longitude);
+        _moveTruck(
+          LatLng(position.latitude, position.longitude),
+          speed: position.speed,
+          course: position.heading,
+        );
         _speedMps = position.speed;
       });
       channel.sink.add(jsonEncode({
@@ -657,9 +686,9 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
                   if (_truck != null)
                     Marker(
                       point: _truck!,
-                      width: 52,
-                      height: 52,
-                      child: const _TruckMarker(),
+                      width: 60,
+                      height: 60,
+                      child: _TruckMarker(heading: _truckHeading),
                     ),
                 ],
               ),
@@ -952,7 +981,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
               color: AppTheme.leaf,
               child: !_isDriver && vehicle?.image != null
                   ? Image.network(vehicle!.image!, fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(Icons.local_shipping_rounded, color: Colors.white))
+                      errorBuilder: (_, _, _) => const AppIcon(Icons.local_shipping_rounded, color: Colors.white))
                   : Center(
                       child: Text(
                         (other?.username.isNotEmpty == true ? other!.username[0] : '?').toUpperCase(),
@@ -1016,7 +1045,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
     Widget line(Color color, IconData icon, String label, String value, {String? trailing}) {
       return Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          AppIcon(icon, size: 18, color: color),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1136,7 +1165,7 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
           onPressed: _updating ? null : onTap,
           icon: _updating
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(icon, size: 20),
+              : AppIcon(icon, size: 20),
           label: Text(label),
           style: ElevatedButton.styleFrom(
             backgroundColor: color,
@@ -1261,7 +1290,7 @@ class _ProgressSteps extends StatelessWidget {
                         ? [BoxShadow(color: _deliveryColor.withValues(alpha: 0.45), blurRadius: 10)]
                         : null,
                   ),
-                  child: Icon(
+                  child: AppIcon(
                     i < current ? Icons.check_rounded : _steps[i].$3,
                     size: 17,
                     color: i <= current ? AppTheme.ink : Colors.white38,
@@ -1358,31 +1387,24 @@ class _MapPin extends StatelessWidget {
           border: Border.all(color: Colors.white, width: 2.5),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 2))],
         ),
-        child: Icon(icon, size: 17, color: AppTheme.ink),
+        child: AppIcon(icon, size: 17, color: AppTheme.ink),
       ),
     );
   }
 }
 
+/// The truck on the trip map, seen from above and facing the way it's
+/// driving (north until it first moves).
 class _TruckMarker extends StatelessWidget {
-  const _TruckMarker();
+  final double? heading;
+  const _TruckMarker({this.heading});
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppTheme.lime,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: [
-            BoxShadow(color: AppTheme.lime.withValues(alpha: 0.6), blurRadius: 14),
-            BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: const Icon(Icons.local_shipping_rounded, color: AppTheme.ink, size: 22),
+      child: SmoothTurn(
+        degrees: heading,
+        child: const MapTruck(length: 50),
       ),
     );
   }
@@ -1404,7 +1426,7 @@ class _MapButton extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, color: active ? _deliveryColor : Colors.white),
+        icon: AppIcon(icon, color: active ? _deliveryColor : Colors.white),
       ),
     );
   }
@@ -1425,7 +1447,7 @@ class _RoundAction extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, size: 20, color: filled ? AppTheme.ink : _deliveryColor),
+        icon: AppIcon(icon, size: 20, color: filled ? AppTheme.ink : _deliveryColor),
       ),
     );
   }

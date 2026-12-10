@@ -26,8 +26,14 @@ subprojects {
 val installedNdkVersion = "30.0.16248370"
 subprojects {
     afterEvaluate {
-        extensions.findByType(com.android.build.api.dsl.CommonExtension::class.java)
-            ?.ndkVersion = installedNdkVersion
+        val android = extensions.findByType(
+            com.android.build.api.dsl.CommonExtension::class.java
+        )
+        android?.ndkVersion = installedNdkVersion
+        // Some plugins (e.g. flutter_ringtone_player) still compile against
+        // Android 33, but the AndroidX libraries they pull in need 34+.
+        val sdk = android?.compileSdk
+        if (sdk != null && sdk < 34) android.compileSdk = 36
     }
 }
 

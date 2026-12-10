@@ -18,14 +18,38 @@ import 'notification_service.dart';
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await NotificationService.init();
-  await _showFromRemoteMessage(message);
+  await _showFromRemoteMessage(message, background: true);
 }
 
 /// Messages are sent data-only (see notifications/fcm.py) so the OS never
 /// auto-displays anything -- we decide here, which also lets the foreground
 /// case skip this if the WebSocket already showed the same notification.
-Future<void> _showFromRemoteMessage(RemoteMessage message) async {
+///
+/// Calls and accepted offers ring like a phone call. In the background the
+/// notification itself plays the phone's ringtone; in the foreground the app
+/// is already ringing (Ringer), so nothing more is shown.
+Future<void> _showFromRemoteMessage(
+  RemoteMessage message, {
+  bool background = false,
+}) async {
   final data = message.data;
+  final type = data['type']?.toString();
+  if (type == 'call_invite' || type == 'bid_accepted') {
+    if (!background) return;
+    final isCall = type == 'call_invite';
+    await NotificationService.showRinging(
+      id: isCall
+          ? NotificationService.callNotificationId
+          : NotificationService.jobNotificationId,
+      title: isCall ? 'Incoming call' : 'You got the job!',
+      body: isCall
+          ? '${data['caller_name'] ?? 'Someone'} is calling you'
+          : 'Can you still do "${data['load_title'] ?? 'the load'}"? Open to answer.',
+      payload: jsonEncode(data),
+      withSound: true,
+    );
+    return;
+  }
   await NotificationService.showNotification(
     title: (data['title'] as String?) ?? 'innTruck',
     body: (data['body'] as String?) ?? '',

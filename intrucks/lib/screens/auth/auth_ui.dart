@@ -13,12 +13,20 @@ class Brand {
   static const Color line = Color(0xFF3B4237);
   static const Color soft = Color(0xFFC3CABD);
 
+  /// Big titles: Figtree, the app's one font.
   static const TextStyle headline = TextStyle(
-    fontFamily: 'Archivo',
+    fontFamily: 'Figtree',
     fontWeight: FontWeight.w800,
     fontSize: 34,
-    height: 1.05,
-    letterSpacing: -1.1,
+    height: 1.1,
+    letterSpacing: -0.8,
+    color: Colors.white,
+  );
+
+  /// The "innTruck" wordmark keeps its own heavy logo font.
+  static const TextStyle wordmark = TextStyle(
+    fontFamily: 'Archivo',
+    fontWeight: FontWeight.w800,
     color: Colors.white,
   );
 
@@ -137,7 +145,7 @@ class BrandName extends StatelessWidget {
       ),
       semanticsLabel: Brand.name,
       textScaler: TextScaler.noScaling,
-      style: Brand.headline.copyWith(
+      style: Brand.wordmark.copyWith(
         fontSize: size,
         height: 1,
         letterSpacing: -size * 0.035,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/pick_option.dart';
 import '../core/theme.dart';
+import 'map_truck.dart';
 
 /// Required drop-down that opens a searchable list. Starts empty when
 /// [value] is ''.
@@ -70,7 +71,7 @@ class SearchSelectField extends StatelessWidget {
               hintText: hint,
               floatingLabelBehavior: FloatingLabelBehavior.always,
               errorText: value.isEmpty ? field.errorText : null,
-              prefixIcon: Icon(icon),
+              prefixIcon: AppIcon(icon),
               suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
             ),
             isEmpty: value.isEmpty,

@@ -379,6 +379,9 @@ class NearbyMarker {
   final double ratingAvg;
   final int ratingCount;
 
+  /// Driver: which way their phone faces (degrees from north), if known.
+  final double? heading;
+
   NearbyMarker({
     required this.id,
     required this.type,
@@ -392,6 +395,7 @@ class NearbyMarker {
     this.load,
     this.ratingAvg = 0,
     this.ratingCount = 0,
+    this.heading,
   });
 
   factory NearbyMarker.driver(Map<String, dynamic> j) => NearbyMarker(
@@ -406,6 +410,7 @@ class NearbyMarker {
     image: j['image'],
     ratingAvg: double.tryParse('${j['rating_avg']}') ?? 0,
     ratingCount: int.tryParse('${j['rating_count'] ?? 0}') ?? 0,
+    heading: j['heading'] == null ? null : double.tryParse('${j['heading']}'),
   );
 
   factory NearbyMarker.load(Map<String, dynamic> j) => NearbyMarker(

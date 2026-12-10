@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'core/ringer.dart';
 import 'core/theme.dart';
 import 'core/notification_service.dart';
 import 'core/push_notification_service.dart';
@@ -18,6 +20,9 @@ import 'screens/auth/verify_email_screen.dart';
 import 'screens/auth/welcome_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/incoming_call_screen.dart';
+import 'screens/driver/job_confirm_screen.dart';
+import 'screens/trips/trip_track_screen.dart';
+import 'models/models.dart';
 import 'screens/live_voice_call_screen.dart';
 import 'screens/splash_screen.dart';
 
@@ -105,10 +110,86 @@ class _RootState extends State<_Root> {
   /// Refreshes trips/loads on live events, reconnects and app resume.
   LiveSync? _liveSync;
 
+  /// Watched for jobs that need the driver's answer.
+  MarketProvider? _market;
+  bool _showingJob = false;
+  int? _jobShownForTripId;
+
   @override
   void dispose() {
     _liveSync?.dispose();
+    _market?.removeListener(_checkJob);
     super.dispose();
+  }
+
+  /// A shipper accepted this driver's offer: ring and ask "Can you still
+  /// come?" until they answer.
+  void _checkJob() {
+    final market = _market;
+    if (market == null || _showingJob || _showingIncomingDialog) return;
+    final auth = context.read<AuthProvider>();
+    if (auth.status != AuthStatus.authenticated ||
+        !(auth.user?.isDriver ?? false)) {
+      return;
+    }
+    final trip = market.tripAwaitingAnswer;
+    if (trip == null || trip.id == _jobShownForTripId) return;
+    _showingJob = true;
+    _jobShownForTripId = trip.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showJob(trip));
+  }
+
+  Future<void> _showJob(Trip trip) async {
+    final nav = navigatorKey.currentState;
+    if (!mounted || nav == null) {
+      _showingJob = false;
+      return;
+    }
+    unawaited(
+      Ringer.start(
+        notificationId: NotificationService.jobNotificationId,
+        title: 'You got the job!',
+        body: 'Can you still do "${trip.load?.title ?? 'the load'}"? Tap to answer.',
+        // Rings longer than a call; the screen stays until answered.
+        limit: const Duration(minutes: 5),
+      ),
+    );
+    final coming = await nav.push<bool>(
+      PageRouteBuilder(
+        opaque: true,
+        transitionDuration: const Duration(milliseconds: 250),
+        pageBuilder: (_, _, _) => JobConfirmScreen(trip: trip),
+        transitionsBuilder: (_, anim, _, child) =>
+            FadeTransition(opacity: anim, child: child),
+      ),
+    );
+    await Ringer.stop();
+    _showingJob = false;
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(nav.context);
+    if (coming == true) {
+      messenger?.showSnackBar(
+        const SnackBar(content: Text("Great! The shipper knows you're coming.")),
+      );
+      final current = _market?.trips.where((t) => t.id == trip.id);
+      unawaited(
+        nav.push(
+          MaterialPageRoute(
+            builder: (_) => TripTrackScreen(
+              trip: (current != null && current.isNotEmpty) ? current.first : trip,
+            ),
+          ),
+        ),
+      );
+    } else if (coming == false) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Okay. The shipper was told and can choose another driver.'),
+        ),
+      );
+    }
+    // Another job may have come in meanwhile.
+    _checkJob();
   }
 
   @override
@@ -131,6 +212,8 @@ class _RootState extends State<_Root> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           context.read<NotificationProvider>().connect(userId);
+          _market ??= context.read<MarketProvider>()..addListener(_checkJob);
+          _checkJob();
           _liveSync ??= LiveSync(
             market: context.read<MarketProvider>(),
             notifications: context.read<NotificationProvider>(),
@@ -189,6 +272,17 @@ class _RootState extends State<_Root> {
 
     final callSignals = context.read<CallSignalProvider>();
 
+    // Ring with the phone's own ringtone until answered, declined or the
+    // caller hangs up. If the app is in the background, a full-screen
+    // notification brings it up.
+    unawaited(
+      Ringer.start(
+        notificationId: NotificationService.callNotificationId,
+        title: 'Incoming call',
+        body: '${invite.fromUserName} is calling you',
+      ),
+    );
+
     // Full-screen incoming call (swipe up to answer). It closes itself with
     // `null` if the caller hangs up first.
     final accepted = await Navigator.of(context).push<bool>(
@@ -201,7 +295,9 @@ class _RootState extends State<_Root> {
       ),
     );
 
+    await Ringer.stop();
     _showingIncomingDialog = false;
+    _checkJob(); // a job that came in during the call
 
     if (!mounted) return;
     // Closed because the caller hung up: nothing to answer or decline.

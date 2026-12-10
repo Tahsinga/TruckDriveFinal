@@ -14,6 +14,7 @@ import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../services/messaging_service.dart';
 import '../widgets/initials_avatar.dart';
+import '../widgets/map_truck.dart';
 
 // Chat palette (dark).
 const _chatBg = AppTheme.darkBg;
@@ -1322,7 +1323,7 @@ class BasicState extends State<Basic> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Row(
                   children: [
-                    const Icon(
+                    const AppIcon(
                       Icons.inventory_2_outlined,
                       size: 14,
                       color: Colors.white54,

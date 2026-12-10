@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import 'auth_ui.dart';
 import 'verify_email_screen.dart';
+import '../../widgets/map_truck.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -165,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       textInputAction: TextInputAction.next,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, size: 20),
+        prefixIcon: AppIcon(icon, size: 20),
         suffixIcon: suffix,
       ),
       validator: validator,
@@ -526,7 +527,7 @@ class _RoleToggle extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 20, color: color),
+                  AppIcon(icon, size: 20, color: color),
                   const SizedBox(width: 8),
                   Text(label),
                 ],
@@ -639,7 +640,7 @@ class _DocTile extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(icon, color: Colors.white, size: 24),
+                    child: AppIcon(icon, color: Colors.white, size: 24),
                   ),
                   const SizedBox(height: 10),
                   Text(

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -47,6 +49,82 @@ class NotificationService {
       },
       onDidReceiveBackgroundNotificationResponse: _onBackgroundNotificationTap,
     );
+  }
+
+  /// Ids of the two ringing notifications, so they can be cleared.
+  static const callNotificationId = 9001;
+  static const jobNotificationId = 9002;
+
+  /// A notification that rings like a phone call: shown full screen (even on
+  /// the lock screen) and kept until answered or cleared.
+  ///
+  /// [withSound]: the notification itself plays the phone's ringtone,
+  /// repeating. Use it when the app isn't running (push in the
+  /// background). While the app runs, the app rings itself (see Ringer), so
+  /// the notification stays silent and the two don't play over each other.
+  static Future<void> showRinging({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+    bool withSound = false,
+  }) async {
+    final android = withSound
+        ? AndroidNotificationDetails(
+            'ringing_sound_v1',
+            'Calls and new jobs',
+            channelDescription:
+                'Rings with your phone ringtone for calls and jobs that need an answer.',
+            importance: Importance.max,
+            priority: Priority.max,
+            category: AndroidNotificationCategory.call,
+            fullScreenIntent: true,
+            ongoing: true,
+            autoCancel: false,
+            timeoutAfter: 120000,
+            sound: const UriAndroidNotificationSound(
+              'content://settings/system/ringtone',
+            ),
+            audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+            // FLAG_INSISTENT: repeat the sound until the notification goes.
+            additionalFlags: Int32List.fromList(<int>[4]),
+            color: const Color(0xFFB4F000),
+          )
+        : const AndroidNotificationDetails(
+            'ringing_silent_v1',
+            'Calls and new jobs (while app is open)',
+            channelDescription:
+                'Shows calls and new jobs on screen; the app plays the ringtone.',
+            importance: Importance.max,
+            priority: Priority.max,
+            category: AndroidNotificationCategory.call,
+            fullScreenIntent: true,
+            ongoing: true,
+            autoCancel: false,
+            timeoutAfter: 120000,
+            playSound: false,
+            color: Color(0xFFB4F000),
+          );
+    await _notificationsPlugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: android,
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentSound: true,
+          interruptionLevel: InterruptionLevel.timeSensitive,
+        ),
+      ),
+      payload: payload,
+    );
+  }
+
+  static Future<void> cancel(int id) async {
+    try {
+      await _notificationsPlugin.cancel(id: id);
+    } catch (_) {}
   }
 
   static Future<void> showNotification({

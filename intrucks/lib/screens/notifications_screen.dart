@@ -6,6 +6,7 @@ import '../providers/notification_provider.dart';
 import 'shipper/load_bids_screen.dart';
 import 'trips/trip_track_screen.dart';
 import '../providers/market_provider.dart';
+import '../widgets/map_truck.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -168,7 +169,7 @@ class _NotificationCard extends StatelessWidget {
         color: color.withValues(alpha: 0.1),
         shape: BoxShape.circle,
       ),
-      child: Icon(iconData, color: color, size: 20),
+      child: AppIcon(iconData, color: color, size: 20),
     );
   }
 

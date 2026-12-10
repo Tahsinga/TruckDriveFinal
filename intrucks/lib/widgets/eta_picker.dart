@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'map_truck.dart';
 
 /// Lets a driver choose when they'll reach the pickup instead of typing
 /// hours. Shows quick options (1h, 2h…) and a "Pick a time" clock picker.
@@ -151,7 +152,7 @@ class _EtaPickerState extends State<_EtaPicker> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: selected ? AppTheme.ink : Colors.white70),
+              AppIcon(icon, size: 16, color: selected ? AppTheme.ink : Colors.white70),
               const SizedBox(width: 6),
             ],
             Text(

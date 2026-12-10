@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/work_mode.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/auth_provider.dart';
@@ -20,6 +21,7 @@ import 'trips/trips_screen.dart';
 import 'settings_screen.dart';
 import 'profile_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/map_truck.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -236,7 +238,9 @@ class _HomeScreenState extends State<HomeScreen> {
               online: ok,
               statusLabel: isShipper
                   ? (ok ? 'Connected' : 'No connection')
-                  : (ok ? 'You are online' : 'You are offline'),
+                  : (ok
+                        ? 'At work'
+                        : (WorkMode.atWork.value ? 'You are offline' : 'Off work')),
             ),
           );
         },
@@ -514,7 +518,7 @@ class _ProfilePage extends StatelessWidget {
     final color = isDestructive ? Colors.redAccent : AppTheme.primaryText(context);
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: AppTheme.lime, size: 22),
+      leading: AppIcon(icon, color: AppTheme.lime, size: 22),
       title: Text(
         label,
         style: TextStyle(

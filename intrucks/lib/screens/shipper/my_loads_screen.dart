@@ -9,6 +9,7 @@ import '../../widgets/status_pill.dart';
 import 'load_bids_screen.dart';
 import 'post_load_screen.dart';
 import '../trips/trip_track_screen.dart';
+import '../../widgets/map_truck.dart';
 
 /// Accent in dark mode.
 const _darkAccent = AppTheme.lime;
@@ -287,7 +288,7 @@ class _Stat extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: Colors.white.withValues(alpha: 0.85)),
+            AppIcon(icon, size: 18, color: Colors.white.withValues(alpha: 0.85)),
             const SizedBox(height: 6),
             Text(
               '$value',
@@ -407,7 +408,7 @@ class _EmptyState extends StatelessWidget {
               color: AppTheme.softAccent(context),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 48, color: _accentOf(context)),
+            child: AppIcon(icon, size: 48, color: _accentOf(context)),
           ),
           const SizedBox(height: 20),
           Text(
@@ -596,12 +597,12 @@ class _LoadCard extends StatelessWidget {
                             ? Image.network(
                                 load.image!,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Icon(
+                                errorBuilder: (_, _, _) => AppIcon(
                                   Icons.inventory_2_rounded,
                                   color: accent,
                                 ),
                               )
-                            : Icon(Icons.inventory_2_rounded, color: accent),
+                            : AppIcon(Icons.inventory_2_rounded, color: accent),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -746,7 +747,7 @@ class _LoadCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(d.$1, size: 14, color: muted),
+                              AppIcon(d.$1, size: 14, color: muted),
                               const SizedBox(width: 6),
                               Text(
                                 d.$2,

@@ -7,7 +7,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../core/cities.dart';
 import '../core/config.dart';
+import '../core/device_heading.dart';
+import '../core/work_mode.dart';
 import '../core/truck_types.dart';
 import '../core/theme.dart';
 import '../core/travel.dart';
@@ -15,9 +18,10 @@ import '../services/route_service.dart';
 import '../models/models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/market_provider.dart';
-import '../widgets/eta_picker.dart';
 import '../widgets/rating_badge.dart';
+import '../widgets/map_truck.dart';
 import '../widgets/notification_badge.dart';
+import '../widgets/offer_sheet.dart';
 import 'trips/trip_track_screen.dart';
 import 'shipper/load_detail_screen.dart';
 import 'shipper/post_load_screen.dart';
@@ -76,11 +80,128 @@ class _MapScreenState extends State<MapScreen>
 
   AnimationController? _moveController;
 
+  /// Driver: the compass is running (turns my truck the way the phone faces).
+  bool _compassOn = false;
+
+  // ---- Real-time trucks ----------------------------------------------------
+  /// Shipper: trucks are re-read this often (lighter than the full refresh).
+  static const _driversEvery = Duration(seconds: 4);
+  Timer? _driversTimer;
+  bool _loadingDrivers = false;
+
+  /// Driver: after moving or turning, send my position at most this often.
+  static const _pushEvery = Duration(seconds: 3);
+  DateTime _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
+  double? _lastPushedHeading;
+
+  /// Trucks glide from where they were to where they are now.
+  late final AnimationController _glide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  );
+  final Map<int, LatLng> _glideFrom = {};
+  final Map<int, LatLng> _glideTo = {};
+
+  LatLng _glidePos(int id, LatLng target) {
+    final f = _glideFrom[id], t = _glideTo[id];
+    if (f == null || t == null) return target;
+    final v = Curves.easeInOut.transform(_glide.value);
+    return LatLng(
+      f.latitude + (t.latitude - f.latitude) * v,
+      f.longitude + (t.longitude - f.longitude) * v,
+    );
+  }
+
+  /// New truck positions arrived: glide each one from where it's drawn now.
+  void _retargetDrivers() {
+    final drivers = context.read<MarketProvider>().nearby.where(
+      (m) => m.type == 'driver',
+    );
+    var moved = false;
+    final seen = <int>{};
+    for (final m in drivers) {
+      seen.add(m.id);
+      final target = LatLng(m.lat, m.lng);
+      final old = _glideTo[m.id];
+      if (old == null) {
+        _glideFrom[m.id] = target;
+        _glideTo[m.id] = target;
+      } else if (old != target) {
+        _glideFrom[m.id] = _glidePos(m.id, old);
+        _glideTo[m.id] = target;
+        moved = true;
+      }
+    }
+    _glideFrom.removeWhere((id, _) => !seen.contains(id));
+    _glideTo.removeWhere((id, _) => !seen.contains(id));
+    if (moved) _glide.forward(from: 0);
+  }
+
+  /// Shipper: re-read nearby trucks only (positions and directions).
+  Future<void> _refreshDrivers() async {
+    if (!mounted || _paused || _loadingDrivers || _loadingNearby) return;
+    final pos = _me;
+    if (pos == null) return;
+    _loadingDrivers = true;
+    try {
+      await context.read<MarketProvider>().fetchNearby(
+        pos.latitude,
+        pos.longitude,
+      );
+      if (mounted) _retargetDrivers();
+    } finally {
+      _loadingDrivers = false;
+    }
+  }
+
+  void _startDriversTimer() {
+    _driversTimer?.cancel();
+    if (context.read<AuthProvider>().user?.isDriver ?? true) return;
+    _driversTimer = Timer.periodic(_driversEvery, (_) => _refreshDrivers());
+  }
+
+  /// Driver: moved or turned. Tell shippers straight away (at most every
+  /// few seconds), so their map follows in real time.
+  void _pushMovement() {
+    if (!_online || _paused || _me == null) return;
+    final now = DateTime.now();
+    if (now.difference(_lastPush) < _pushEvery) return;
+    _lastPush = now;
+    _lastPushedHeading = DeviceHeading.heading.value;
+    context.read<MarketProvider>().pushPresence(
+      _me!.latitude,
+      _me!.longitude,
+      true,
+      heading: _lastPushedHeading,
+    );
+  }
+
+  void _onHeading() {
+    final h = DeviceHeading.heading.value, last = _lastPushedHeading;
+    if (h == null) return;
+    var d = (h - (last ?? h + 180)).abs() % 360;
+    if (d > 180) d = 360 - d;
+    if (d >= 15) _pushMovement();
+  }
+
+  /// The driver flipped the "At work" switch.
+  void _onWorkMode() {
+    if (!(context.read<AuthProvider>().user?.isDriver ?? false)) return;
+    if (!_locationStarted) return;
+    _syncPresence(WorkMode.atWork.value);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WorkMode.atWork.addListener(_onWorkMode);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.read<AuthProvider>().user?.isDriver ?? false) {
+        DeviceHeading.start();
+        DeviceHeading.heading.addListener(_onHeading);
+        _compassOn = true;
+      }
       _initLocation();
       _listenToServiceStatus();
       context.read<MarketProvider>().fetchSystemSettings();
@@ -90,6 +211,13 @@ class _MapScreenState extends State<MapScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WorkMode.atWork.removeListener(_onWorkMode);
+    if (_compassOn) {
+      DeviceHeading.heading.removeListener(_onHeading);
+      DeviceHeading.stop();
+    }
+    _driversTimer?.cancel();
+    _glide.dispose();
     driverOnline.value = false;
     _moveController?.dispose();
     _presenceTimer?.cancel();
@@ -108,6 +236,7 @@ class _MapScreenState extends State<MapScreen>
       if (!_locationStarted) return;
       _startPositionStream();
       _startRefreshTimer();
+      _startDriversTimer();
       _loadNearby();
       if (_online) _startPresenceTimer(pushNow: true);
     } else if (state == AppLifecycleState.paused ||
@@ -117,6 +246,7 @@ class _MapScreenState extends State<MapScreen>
       _positionStream?.cancel();
       _positionStream = null;
       _refreshTimer?.cancel();
+      _driversTimer?.cancel();
       _presenceTimer?.cancel();
     }
   }
@@ -135,7 +265,12 @@ class _MapScreenState extends State<MapScreen>
       if (!_online || _paused) return;
       // The GPS stream already keeps _me fresh; no extra GPS fix needed.
       final p = _me ?? await _currentPosition();
-      await market.pushPresence(p.latitude, p.longitude, true);
+      await market.pushPresence(
+        p.latitude,
+        p.longitude,
+        true,
+        heading: DeviceHeading.heading.value,
+      );
     }
 
     _presenceTimer?.cancel();
@@ -212,12 +347,18 @@ class _MapScreenState extends State<MapScreen>
     _animatedMapMove(pos, 16.5);
     // Only drivers go "online" for shippers to find. (Shippers used to send
     // this too and showed up as an extra driver on their own map.)
+    // Off work: stay hidden until the driver switches back on.
     if (context.read<AuthProvider>().user?.isDriver ?? false) {
-      await _syncPresence(true);
+      await WorkMode.load();
+      if (!mounted) return;
+      await _syncPresence(WorkMode.atWork.value);
     }
 
     _loadNearby();
-    if (!_paused) _startRefreshTimer();
+    if (!_paused) {
+      _startRefreshTimer();
+      _startDriversTimer();
+    }
   }
 
   void _startPositionStream() {
@@ -228,11 +369,21 @@ class _MapScreenState extends State<MapScreen>
           // far fewer GPS wake-ups than 5 m.
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.high,
-            distanceFilter: 15,
+            distanceFilter: 5,
           ),
         ).listen((p) {
+          // The truck faces the way it's driving.
+          DeviceHeading.fromMovement(
+            lat: p.latitude,
+            lng: p.longitude,
+            speed: p.speed,
+            course: p.heading,
+            prevLat: _me?.latitude,
+            prevLng: _me?.longitude,
+          );
           if (mounted) {
             setState(() => _me = LatLng(p.latitude, p.longitude));
+            _pushMovement();
           }
         });
   }
@@ -292,6 +443,7 @@ class _MapScreenState extends State<MapScreen>
     final market = context.read<MarketProvider>();
     await market.fetchNearby(pos.latitude, pos.longitude);
     if (!mounted) return;
+    _retargetDrivers();
 
     final user = context.read<AuthProvider>().user;
     if (user?.isShipper ?? false) {
@@ -466,7 +618,7 @@ class _MapScreenState extends State<MapScreen>
                         color: _Pal.of(context).tint,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
+                      child: AppIcon(
                         Icons.inventory_2_rounded,
                         color: _Pal.of(context).accent,
                         size: 20,
@@ -528,9 +680,15 @@ class _MapScreenState extends State<MapScreen>
     if (!mounted) return;
     final market = context.read<MarketProvider>();
 
+    if (value && !WorkMode.atWork.value) value = false;
     if (value) {
       final pos = await _currentPosition();
-      await market.pushPresence(pos.latitude, pos.longitude, true);
+      await market.pushPresence(
+        pos.latitude,
+        pos.longitude,
+        true,
+        heading: DeviceHeading.heading.value,
+      );
 
       if (!mounted) return;
 
@@ -675,6 +833,29 @@ class _MapScreenState extends State<MapScreen>
       );
     }
     final isShipper = !(context.read<AuthProvider>().user?.isDriver ?? false);
+    // Driver: my own truck on the spot, facing the way the phone points.
+    if (_me != null && !isShipper) {
+      markers.add(
+        Marker(
+          key: const ValueKey('my-truck'),
+          point: _me!,
+          width: 56,
+          height: 56,
+          child: ValueListenableBuilder<double?>(
+            valueListenable: DeviceHeading.heading,
+            builder: (_, h, _) => Center(
+              child: SmoothTurn(
+                degrees: h,
+                child: MapTruck(
+                  length: 46,
+                  cab: _online ? AppTheme.lime : const Color(0xFF9AA3AD),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final shownDrivers = <int>{};
 
     // Shipper: the selected load's pickup point.
@@ -683,9 +864,16 @@ class _MapScreenState extends State<MapScreen>
       markers.add(
         Marker(
           point: LatLng(l!.originLat!, l.originLng!),
-          width: 36,
-          height: 36,
-          child: const _PickupPin(),
+          width: _PickupPin.width,
+          height: _PickupPin.height,
+          // The white square (not the callout) sits on the pickup point.
+          alignment: Marker.computePixelAlignment(
+            width: _PickupPin.width,
+            height: _PickupPin.height,
+            left: _PickupPin.width / 2,
+            top: _PickupPin.height - _PickupPin.square / 2,
+          ),
+          child: _PickupPin(place: l.origin),
         ),
       );
     }
@@ -709,8 +897,12 @@ class _MapScreenState extends State<MapScreen>
       final isRequest = m.type == 'load' && !isShipper;
       markers.add(
         _placeMarker(
-          point: LatLng(m.lat, m.lng),
+          point: m.type == 'driver'
+              ? _glidePos(m.id, LatLng(m.lat, m.lng))
+              : LatLng(m.lat, m.lng),
           isDriverPin: m.type == 'driver',
+          id: m.id,
+          heading: m.heading,
           highlighted: bid != null || (isRequest && m.id == _selectedLoadId),
           image: m.image,
           label: label,
@@ -733,6 +925,7 @@ class _MapScreenState extends State<MapScreen>
           _placeMarker(
             point: LatLng(b.driverLat!, b.driverLng!),
             isDriverPin: true,
+            id: id,
             highlighted: true,
             label:
                 '\$${b.price} · ${RatingBadge.short(double.tryParse(b.driver?.ratingAvg ?? '') ?? 0, b.driver?.ratingCount ?? 0)}',
@@ -746,6 +939,8 @@ class _MapScreenState extends State<MapScreen>
   Marker _placeMarker({
     required LatLng point,
     required bool isDriverPin,
+    int? id,
+    double? heading,
     bool highlighted = false,
     String? image,
     String? label,
@@ -753,6 +948,27 @@ class _MapScreenState extends State<MapScreen>
     VoidCallback? onTap,
   }) {
     const w = 124.0, h = 78.0, circle = 46.0;
+    if (isDriverPin) {
+      return Marker(
+        point: point,
+        width: w,
+        height: _TruckPin.height,
+        // The truck's middle (not the label) sits on the map point.
+        alignment: Marker.computePixelAlignment(
+          width: w,
+          height: _TruckPin.height,
+          left: w / 2,
+          top: _TruckPin.box / 2,
+        ),
+        child: _TruckPin(
+          // Their direction of travel, else a steady made-up one.
+          degrees: heading ?? MapTruck.turnsFor(id ?? point.hashCode) * 360,
+          highlighted: highlighted,
+          label: label,
+          onTap: onTap,
+        ),
+      );
+    }
     return Marker(
       point: point,
       width: w,
@@ -849,7 +1065,7 @@ class _MapScreenState extends State<MapScreen>
                               : _Pal.of(context).amberTint,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Icon(
+                        child: AppIcon(
                           m.type == 'driver'
                               ? Icons.local_shipping
                               : Icons.inventory_2,
@@ -869,7 +1085,7 @@ class _MapScreenState extends State<MapScreen>
                           : _Pal.of(context).amberTint,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Icon(
+                    child: AppIcon(
                       m.type == 'driver'
                           ? Icons.local_shipping
                           : Icons.inventory_2,
@@ -935,208 +1151,9 @@ class _MapScreenState extends State<MapScreen>
     }
   }
 
-  Future<void> _openBidSheet(Load load) async {
-    final theme = Theme.of(context);
-    final priceC = TextEditingController(text: load.budget ?? '');
-    int? etaHours;
-    final formKey = GlobalKey<FormState>();
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 32,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 32,
-        ),
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Place your Offer',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${load.originCity} → ${load.destinationCity}',
-                  style: TextStyle(color: _Pal.of(context).muted, fontSize: 14),
-                ),
-                const Divider(height: 40),
-
-                // Chosen first: both "Accept" and the counter offer use it.
-                EtaPickerField(onChanged: (h) => etaHours = h),
-                const SizedBox(height: 24),
-
-                if (load.budget != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: _Pal.of(context).card,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.lime.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline,
-                          color: AppTheme.lime,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Shipper\'s Proposed Budget',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _Pal.of(context).muted,
-                                ),
-                              ),
-                              Text(
-                                '\$${load.budget}',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppTheme.lime,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ElevatedButton(
-                          onPressed: () async {
-                            // Needs the pickup time (price is the budget).
-                            if (!formKey.currentState!.validate()) return;
-                            final ok = await context
-                                .read<MarketProvider>()
-                                .placeBid(
-                                  loadId: load.id,
-                                  price: load.budget!,
-                                  etaHours: etaHours!,
-                                );
-                            if (ok && ctx.mounted) {
-                              Navigator.pop(ctx);
-                              _showSnackBar('Budget accepted! Offer sent.');
-                            } else if (!ok && mounted) {
-                              _showSnackBar(
-                                context.read<MarketProvider>().error ??
-                                    'Could not send your offer.',
-                              );
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.lime,
-                            minimumSize: const Size(80, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                          ),
-                          child: const Text(
-                            'Accept',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Center(
-                    child: Text(
-                      '— OR ENTER YOUR PRICE —',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-
-                TextFormField(
-                  controller: priceC,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Your Price Offer',
-                    prefixIcon: const Icon(
-                      Icons.attach_money,
-                      color: AppTheme.lime,
-                    ),
-                  ),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Enter a price' : null,
-                ),
-                const SizedBox(height: 32),
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      final ok = await context.read<MarketProvider>().placeBid(
-                        loadId: load.id,
-                        price: priceC.text.trim(),
-                        etaHours: etaHours!,
-                      );
-                      if (ok && ctx.mounted) {
-                        Navigator.pop(ctx);
-                        _showSnackBar('Counter offer sent!');
-                      } else if (!ok && mounted) {
-                        _showSnackBar(
-                          context.read<MarketProvider>().error ??
-                              'Could not send your offer.',
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.lime,
-                      foregroundColor: AppTheme.ink,
-                    ),
-                    child: const Text(
-                      'Send Counter Offer',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  /// The offer form. Once sent, the load's popup closes (it stays in
+  /// Requests, marked "Offer sent").
+  Future<void> _openBidSheet(Load load) => showOfferSheet(context, load);
 
   @override
   Widget build(BuildContext context) {
@@ -1193,23 +1210,27 @@ class _MapScreenState extends State<MapScreen>
                     ),
                   ],
                 ),
-              MarkerLayer(
-                markers: _markers(
-                  market.nearby.where((m) {
-                    if (isDriver) {
-                      // Where shippers are requesting, online or not
-                      // (bidding still needs a free driver).
-                      return market.activeTrip == null &&
-                          m.type == 'load' &&
-                          m.isSearching;
-                    }
-                    return m.type == 'driver' || m.isSearching;
-                  }).toList(),
+              AnimatedBuilder(
+                animation: _glide,
+                builder: (context, _) => MarkerLayer(
+                  markers: _markers(
+                    market.nearby.where((m) {
+                      if (isDriver) {
+                        // Where shippers are requesting, online or not
+                        // (bidding still needs a free driver).
+                        return market.activeTrip == null &&
+                            m.type == 'load' &&
+                            m.isSearching;
+                      }
+                      return m.type == 'driver' || m.isSearching;
+                    }).toList(),
+                  ),
                 ),
               ),
             ],
           ),
-          if (isDriver)
+          // Off work: no requests to browse.
+          if (isDriver && WorkMode.atWork.value)
             Positioned(
               right: 20,
               top: MediaQuery.of(context).padding.top + 175,
@@ -1219,7 +1240,7 @@ class _MapScreenState extends State<MapScreen>
                 onTap: () => _toggleLoadList(_requestLoads(market)),
               ),
             ),
-          if (isDriver && _showLoadList)
+          if (isDriver && _showLoadList && WorkMode.atWork.value)
             Positioned(
               left: 0,
               right: 0,
@@ -1245,7 +1266,7 @@ class _MapScreenState extends State<MapScreen>
                     ? AppTheme.lime
                     : theme.colorScheme.surface.withValues(alpha: 0.9),
                 foregroundColor: _showDrivers ? AppTheme.ink : AppTheme.lime,
-                child: Icon(
+                child: AppIcon(
                   _showDrivers
                       ? Icons.local_shipping
                       : Icons.local_shipping_outlined,
@@ -1258,6 +1279,7 @@ class _MapScreenState extends State<MapScreen>
             top: MediaQuery.of(context).padding.top + 20,
             child: _TopCard(
               isDriver: isDriver,
+              online: _online,
               count: market.nearby
                   .where(
                     (m) => isDriver ? m.type == 'load' : m.type == 'driver',
@@ -1293,13 +1315,13 @@ class _MapScreenState extends State<MapScreen>
                         _loadNearby();
                       }
                     },
-                    borderRadius: BorderRadius.circular(5),
+                    customBorder: const CircleBorder(),
                     child: Container(
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surface.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(5),
+                        color: AppTheme.darkSurface,
+                        shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.1),
@@ -1308,14 +1330,11 @@ class _MapScreenState extends State<MapScreen>
                           ),
                         ],
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(5),
-                        child: const Center(
-                          child: Icon(
-                            Icons.my_location_rounded,
-                            color: AppTheme.lime,
-                            size: 26,
-                          ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.near_me_outlined,
+                          color: Colors.white,
+                          size: 24,
                         ),
                       ),
                     ),
@@ -1337,8 +1356,8 @@ class _MapScreenState extends State<MapScreen>
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(5),
+                color: AppTheme.darkSurface,
+                shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.1),
@@ -1597,7 +1616,11 @@ class _NoLoadsPrompt extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 14),
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
         ),
         child: const Text('Post'),
       ),
@@ -1644,7 +1667,7 @@ class _PromptCard extends StatelessWidget {
                   color: pal.tint,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: iconColor ?? pal.accent),
+                child: AppIcon(icon, color: iconColor ?? pal.accent),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1812,7 +1835,8 @@ class _ActiveLoadBrief extends StatelessWidget {
                   foregroundColor: accent,
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  textStyle: const TextStyle(fontFamily: 'Figtree', 
+                  textStyle: const TextStyle(
+                    fontFamily: 'Figtree',
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1875,12 +1899,12 @@ class _ActiveLoadBrief extends StatelessWidget {
                                   ? Image.network(
                                       load.image!,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => Icon(
+                                      errorBuilder: (_, _, _) => AppIcon(
                                         Icons.inventory_2_rounded,
                                         color: accent,
                                       ),
                                     )
-                                  : Icon(
+                                  : AppIcon(
                                       Icons.inventory_2_rounded,
                                       color: accent,
                                     ),
@@ -2004,7 +2028,7 @@ class _ActiveLoadBrief extends StatelessWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(d.$1, size: 14, color: secondary),
+                                    AppIcon(d.$1, size: 14, color: secondary),
                                     const SizedBox(width: 6),
                                     Text(
                                       d.$2,
@@ -2149,7 +2173,7 @@ class _NearbyDriverCard extends StatelessWidget {
                   CircleAvatar(
                     backgroundColor: _Pal.of(context).tint,
                     radius: 18,
-                    child: const Icon(
+                    child: const AppIcon(
                       Icons.local_shipping,
                       color: AppTheme.lime,
                       size: 20,
@@ -2314,7 +2338,9 @@ class _NearbyLoadsOverlay extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    n == 1 ? '1 live request' : '$n live requests',
+                    n == 1
+                        ? 'New request near you'
+                        : '$n new requests near you',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -2347,7 +2373,9 @@ class _NearbyLoadsOverlay extends StatelessWidget {
   }
 }
 
-/// A shipper's live request, shown to online drivers on the home map.
+/// A shipper's live request, shown to online drivers on the home map: a
+/// short card (what, where to, price) with one main action. Everything else
+/// is one tap away in Details.
 class _NearbyLoadCard extends StatelessWidget {
   final NearbyMarker marker;
   final VoidCallback onOpen;
@@ -2360,172 +2388,54 @@ class _NearbyLoadCard extends StatelessWidget {
     required this.onClose,
   });
 
-  /// "$4,000" / "$850.50" -- or null when the shipper set no price.
-  static String? _price(String? raw) {
-    final v = double.tryParse(raw ?? '');
-    if (v == null || v <= 0) return null;
-    final whole = v == v.roundToDouble();
-    final s = whole ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
-    final parts = s.split('.');
-    final digits = parts[0].replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-    return '\$$digits${parts.length > 1 ? '.${parts[1]}' : ''}';
-  }
-
-  String? _pickup(Load l) {
-    final raw = l.pickupDate.trim();
-    if (raw.isEmpty) return null;
-    final d = DateTime.tryParse(raw);
-    if (d == null) return raw;
-    const m = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${d.day} ${m[d.month - 1]}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final pal = _Pal.of(context);
     final load = marker.load;
     final title = load?.title ?? marker.title;
     final image = marker.image ?? load?.image;
-    final shipper = load?.shipper;
-
-    final km = load?.estimatedDistanceKm;
-    final chips = <(IconData, String)>[
-      if (load != null && _pickup(load) != null)
-        (Icons.event_rounded, _pickup(load)!),
-      if (load != null && load.weightKg.trim().isNotEmpty)
-        (Icons.scale_rounded, '${load.weightKg} kg'),
-      if (load != null && load.requiredTruckType.trim().isNotEmpty)
-        (Icons.local_shipping_rounded, truckTypeLabel(load.requiredTruckType)),
-      if (km != null && km > 0)
-        (
-          Icons.straighten_rounded,
-          km >= 100
-              ? '${km.round()} km trip'
-              : '${km.toStringAsFixed(1)} km trip',
-        ),
-      if (load != null && load.isMultiStop)
-        (Icons.alt_route_rounded, '${load.stops.length} stops'),
-    ];
+    final price = formatMoney(load?.budget);
+    final route = load != null
+        ? '${load.originCity}  →  ${load.destinationCity}'
+        : marker.subtitle;
+    final away =
+        '${formatKm(marker.distanceKm)} away · '
+        '${formatMinutes(estimateDriveMinutes(marker.distanceKm))}';
 
     return Material(
-      // Slightly see-through so the map stays visible behind the card.
-      color: pal.card.withValues(alpha: 0.82),
-      borderRadius: BorderRadius.circular(16),
+      color: const Color(0xFF1C1D21).withValues(alpha: 0.96),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
+      elevation: 6,
+      shadowColor: Colors.black54,
       child: InkWell(
         onTap: onOpen,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.amber.withValues(alpha: 0.35)),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Live badge + distance from me
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.amber.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.bolt_rounded,
-                          size: 13,
-                          color: AppTheme.amber,
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'LIVE REQUEST',
-                          style: TextStyle(
-                            color: AppTheme.amber,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(Icons.near_me_rounded, size: 13, color: pal.muted),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${formatKm(marker.distanceKm)} away · '
-                    '${formatMinutes(estimateDriveMinutes(marker.distanceKm))}',
-                    style: TextStyle(color: pal.muted, fontSize: 12),
-                  ),
-                  const SizedBox(width: 6),
-                  // Close this popup (the load stays in Requests).
-                  Tooltip(
-                    message: 'Hide',
-                    child: InkResponse(
-                      onTap: onClose,
-                      radius: 20,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 16,
-                          color: pal.muted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Image, title, cargo, budget
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     child: Container(
                       width: 46,
                       height: 46,
-                      color: pal.amberTint,
+                      color: Colors.white,
                       child: image != null
                           ? Image.network(
                               image,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.inventory_2,
-                                color: AppTheme.amber,
+                              errorBuilder: (_, _, _) => const AppIcon(
+                                Icons.inventory_2_rounded,
+                                color: AppTheme.ink,
                               ),
                             )
-                          : const Icon(
-                              Icons.inventory_2,
-                              color: AppTheme.amber,
+                          : const AppIcon(
+                              Icons.inventory_2_rounded,
+                              color: AppTheme.ink,
                             ),
                     ),
                   ),
@@ -2536,189 +2446,87 @@ class _NearbyLoadCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
+                            fontFamily: 'Figtree',
                             color: pal.text,
                             fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            height: 1.25,
+                            fontSize: 15.5,
                           ),
                         ),
-                        if (load != null && load.cargoType.trim().isNotEmpty)
-                          Text(
-                            load.cargoType,
-                            style: TextStyle(color: pal.muted, fontSize: 12),
+                        const SizedBox(height: 2),
+                        Text(
+                          route,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Figtree',
+                            color: Colors.white70,
+                            fontSize: 13,
                           ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          away,
+                          style: TextStyle(
+                            fontFamily: 'Figtree',
+                            color: pal.muted,
+                            fontSize: 12,
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  if (load != null) ...[
-                    const SizedBox(width: 8),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          'Price',
-                          style: TextStyle(color: pal.muted, fontSize: 11),
-                        ),
-                        if (_price(load.budget) != null)
-                          Text(
-                            _price(load.budget)!,
-                            style: const TextStyle(
-                              color: AppTheme.amber,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 20,
-                            ),
-                          )
-                        else
-                          // Older loads posted without a price.
-                          const Text(
-                            'Make an offer',
-                            style: TextStyle(
-                              color: AppTheme.amber,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      // Hides this popup only; the load stays in Requests.
+                      InkResponse(
+                        onTap: onClose,
+                        radius: 18,
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: pal.muted,
                           ),
-                      ],
-                    ),
-                  ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        price ?? 'Open price',
+                        style: TextStyle(
+                          fontFamily: 'Figtree',
+                          color: AppTheme.amber,
+                          fontWeight: FontWeight.w800,
+                          fontSize: price != null ? 18 : 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
-              // Route
-              if (load != null)
-                Row(
-                  children: [
-                    Column(
-                      children: [
-                        Icon(
-                          Icons.radio_button_checked,
-                          size: 13,
-                          color: pal.accent,
-                        ),
-                        Container(
-                          width: 2,
-                          height: 14,
-                          margin: const EdgeInsets.symmetric(vertical: 2),
-                          color: pal.muted.withValues(alpha: 0.3),
-                        ),
-                        const Icon(
-                          Icons.location_on,
-                          size: 15,
-                          color: AppTheme.amber,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _line('From', load.origin, pal),
-                          const SizedBox(height: 8),
-                          _line('To', load.destination, pal),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Text(
-                  marker.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: pal.muted),
-                ),
-              if (chips.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final c in chips)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: pal.chip,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(c.$1, size: 13, color: pal.muted),
-                            const SizedBox(width: 5),
-                            Text(
-                              c.$2,
-                              style: TextStyle(
-                                color: pal.text,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              if (shipper != null) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(Icons.person_rounded, size: 14, color: pal.muted),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        shipper.companyName?.trim().isNotEmpty == true
-                            ? shipper.companyName!
-                            : '@${shipper.username}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: pal.text, fontSize: 12),
-                      ),
-                    ),
-                    if (shipper.isVerified) ...[
-                      const SizedBox(width: 4),
-                      Icon(Icons.verified_rounded, size: 13, color: pal.accent),
-                    ],
-                    const Spacer(),
-                    Text(
-                      load!.bidCount == 1 ? '1 bid' : '${load.bidCount} bids',
-                      style: TextStyle(color: pal.muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onOpen,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: pal.accent,
-                        side: BorderSide(
-                          color: pal.accent.withValues(alpha: 0.6),
-                        ),
-                        minimumSize: const Size(0, 42),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(fontFamily: 'Figtree', 
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                  TextButton(
+                    onPressed: onOpen,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Figtree',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
-                      child: const Text('View details'),
                     ),
+                    child: const Text('Details'),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: ElevatedButton(
                       onPressed: onBid,
@@ -2726,16 +2534,17 @@ class _NearbyLoadCard extends StatelessWidget {
                         backgroundColor: AppTheme.lime,
                         foregroundColor: AppTheme.ink,
                         elevation: 0,
-                        minimumSize: const Size(0, 42),
+                        minimumSize: const Size(0, 44),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        textStyle: const TextStyle(fontFamily: 'Figtree', 
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                        textStyle: const TextStyle(
+                          fontFamily: 'Figtree',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      child: const Text('Make offer'),
+                      child: const Text('Make an offer'),
                     ),
                   ),
                 ],
@@ -2744,29 +2553,6 @@ class _NearbyLoadCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _line(String label, String value, _Pal pal) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 38,
-          child: Text(label, style: TextStyle(color: pal.muted, fontSize: 12)),
-        ),
-        Expanded(
-          child: Text(
-            value.isEmpty ? '—' : value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: pal.text,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -3126,7 +2912,7 @@ class _RequestTruckButtonState extends State<_RequestTruckButton>
                           key: ValueKey<bool>(widget.isRequested),
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
+                            AppIcon(
                               widget.isRequested
                                   ? Icons.close_rounded
                                   : Icons.local_shipping_rounded,
@@ -3164,62 +2950,263 @@ class _RequestTruckButtonState extends State<_RequestTruckButton>
 class _TopCard extends StatelessWidget {
   final bool isDriver;
   final int count;
-  const _TopCard({required this.isDriver, required this.count});
+
+  /// Driver: sharing location right now (shown on shippers' maps).
+  final bool online;
+  const _TopCard({
+    required this.isDriver,
+    required this.count,
+    this.online = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _Pal.of(context).tint,
-                borderRadius: BorderRadius.circular(14),
+    final range = context.watch<MarketProvider>().searchRangeShort;
+    return ValueListenableBuilder<bool>(
+      valueListenable: WorkMode.atWork,
+      builder: (context, atWork, _) {
+        final off = isDriver && !atWork;
+        final String title;
+        final String sub;
+        if (!isDriver) {
+          title = 'Trucks near you';
+          sub = '$count available $range';
+        } else if (off) {
+          title = "You're off work";
+          sub = 'Hidden from shippers. No new requests.';
+        } else {
+          title = count == 0
+              ? 'No loads near you yet'
+              : (count == 1 ? '1 load near you' : '$count loads near you');
+          sub = online
+              ? 'At work · shippers can see you'
+              : 'At work · finding your location…';
+        }
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: AppTheme.darkSurface.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: !isDriver
+                  ? Colors.transparent
+                  : (off
+                        ? Colors.white12
+                        : AppTheme.lime.withValues(alpha: 0.45)),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
-              child: Icon(
-                isDriver ? Icons.inventory_2 : Icons.local_shipping,
-                color: AppTheme.lime,
-                size: 24,
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: off
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : _Pal.of(context).tint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Center(
+                  child: isDriver
+                      ? (off
+                            ? const Icon(
+                                Icons.bedtime_rounded,
+                                color: Colors.white60,
+                                size: 24,
+                              )
+                            : const AppIcon(
+                                Icons.inventory_2_rounded,
+                                color: AppTheme.lime,
+                                size: 24,
+                              ))
+                      : const AppIcon(
+                          Icons.local_shipping_rounded,
+                          color: AppTheme.lime,
+                          size: 26,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Figtree',
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Figtree',
+                        color: off ? Colors.white54 : _Pal.of(context).muted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isDriver) ...[
+                const SizedBox(width: 8),
+                _WorkSwitch(atWork: atWork),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// "At work" on/off for drivers, with its label under the switch.
+class _WorkSwitch extends StatelessWidget {
+  final bool atWork;
+  const _WorkSwitch({required this.atWork});
+
+  Future<void> _toggle(BuildContext context) async {
+    HapticFeedback.mediumImpact();
+    final on = !atWork;
+    if (!on) {
+      // Going off work hides the driver; check it wasn't a slip.
+      final sure = await showModalBottomSheet<bool>(
+        context: context,
+        backgroundColor: AppTheme.darkSurface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Stop working?',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "Shippers won't see you on the map and you won't get new "
+                  'requests. Your current trip (if any) carries on.',
+                  style: TextStyle(color: Colors.white70, fontSize: 14.5),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppTheme.ink,
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Go off work',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: const Text('Keep working'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (sure != true) return;
+    }
+    await WorkMode.set(on);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? "You're at work. Shippers can see you now."
+                : "You're off work. Rest well!",
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: atWork,
+      label: 'At work',
+      child: GestureDetector(
+        onTap: () => _toggle(context),
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 58,
+              height: 32,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: atWork ? AppTheme.lime : Colors.white24,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                alignment: atWork
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: atWork ? AppTheme.ink : Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    atWork ? Icons.power_settings_new_rounded : Icons.bedtime,
+                    size: 15,
+                    color: atWork ? AppTheme.lime : AppTheme.ink,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isDriver ? 'Loads near you' : 'Trucks near you',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 17,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  Text(
-                    '$count available ${context.watch<MarketProvider>().searchRangeShort}',
-                    style: TextStyle(
-                      color: _Pal.of(context).muted,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 4),
+            Text(
+              atWork ? 'At work' : 'Off',
+              style: TextStyle(
+                fontFamily: 'Figtree',
+                color: atWork ? AppTheme.lime : Colors.white60,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -3478,7 +3465,7 @@ class _ActiveTripCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(
+                      const AppIcon(
                         Icons.inventory_2_rounded,
                         size: 14,
                         color: AppTheme.amber,
@@ -3537,7 +3524,10 @@ class _ActiveTripCard extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Figtree',
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -3613,6 +3603,32 @@ class _LabeledPin extends StatelessWidget {
   }
 
   Widget _badge() {
+    final r = BorderRadius.circular(size * 0.28);
+    if (image == null) {
+      // White rounded square with a dark icon, as on ride-hailing maps.
+      return Container(
+        width: size * 0.85,
+        height: size * 0.85,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: r,
+          border: Border.all(
+            color: highlighted ? color : Colors.black.withValues(alpha: 0.6),
+            width: highlighted ? 3 : 2,
+          ),
+          boxShadow: [
+            if (highlighted)
+              BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 12),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: AppIcon(icon, color: AppTheme.ink, size: 20),
+      );
+    }
     return Container(
       width: size,
       height: size,
@@ -3635,9 +3651,9 @@ class _LabeledPin extends StatelessWidget {
           ? Image.network(
               image!,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(icon, color: color, size: 20),
+              errorBuilder: (_, _, _) => AppIcon(icon, color: color, size: 20),
             )
-          : Icon(icon, color: color, size: 20),
+          : AppIcon(icon, color: color, size: 20),
     );
   }
 
@@ -3709,29 +3725,156 @@ class _PinRippleState extends State<_PinRipple>
   }
 }
 
-/// The shipper's selected pickup point.
+/// The shipper's selected pickup point: a white square on the spot with a
+/// dark callout above it ("Pickup point / Mbizi Street").
 class _PickupPin extends StatelessWidget {
-  const _PickupPin();
+  static const double width = 220, height = 112, square = 44;
+  final String place;
+  const _PickupPin({required this.place});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.amber,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+    final (city, details) = splitPlace(place);
+    final where = details.isNotEmpty ? details : (city?.label ?? place);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Container(
+          constraints: const BoxConstraints(maxWidth: width),
+          padding: const EdgeInsets.fromLTRB(12, 7, 8, 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1C1D21),
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Pickup point',
+                      style: TextStyle(
+                        fontFamily: 'Figtree',
+                        color: Colors.white60,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      where,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Figtree',
+                        color: Colors.white,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: square,
+          height: square,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.black, width: 2.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.5),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: const AppIcon(
+            Icons.inventory_2_rounded,
+            size: 22,
+            color: AppTheme.ink,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A driver's truck on the map, seen from above, with an optional label
+/// under it ("\$120 · ★4.8" for an offer).
+class _TruckPin extends StatelessWidget {
+  static const double box = 52, height = 80;
+  final double degrees;
+  final bool highlighted;
+  final String? label;
+  final VoidCallback? onTap;
+
+  const _TruckPin({
+    required this.degrees,
+    this.highlighted = false,
+    this.label,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: box,
+            child: Center(
+              child: SmoothTurn(
+                degrees: degrees,
+                child: MapTruck(
+                  length: 44,
+                  cab: highlighted ? AppTheme.amber : AppTheme.lime,
+                ),
+              ),
+            ),
+          ),
+          if (label != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: highlighted ? AppTheme.amber : const Color(0xFF1C1D21),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                label!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Figtree',
+                  color: highlighted ? AppTheme.ink : Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
         ],
-      ),
-      child: const Icon(
-        Icons.inventory_2_rounded,
-        size: 17,
-        color: AppTheme.ink,
       ),
     );
   }
@@ -3778,7 +3921,7 @@ class _LoadsFab extends StatelessWidget {
                         : _requestCoral.withValues(alpha: 0.5),
                   ),
                 ),
-                child: Icon(
+                child: AppIcon(
                   active ? Icons.close_rounded : Icons.inventory_2_rounded,
                   color: active ? AppTheme.ink : _requestCoral,
                 ),

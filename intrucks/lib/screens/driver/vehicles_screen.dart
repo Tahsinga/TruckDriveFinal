@@ -6,6 +6,7 @@ import '../../core/truck_types.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import 'add_vehicle_screen.dart';
+import '../../widgets/map_truck.dart';
 
 class VehiclesScreen extends StatefulWidget {
   const VehiclesScreen({super.key});
@@ -43,7 +44,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
             flexibleSpace: FlexibleSpaceBar(
               title: const Text(
                 'My Fleet',
-                style: TextStyle(fontFamily: 'Archivo', color: Colors.white, fontWeight: FontWeight.w800),
+                style: TextStyle(fontFamily: 'Figtree', color: Colors.white, fontWeight: FontWeight.w800),
               ),
               background: Container(
                 decoration: AppTheme.photoHeader('login'),
@@ -95,7 +96,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                         )
                       ],
                     ),
-                    child: Icon(Icons.local_shipping_outlined, size: 64, color: AppTheme.secondaryText(context)),
+                    child: AppIcon(Icons.local_shipping_outlined, size: 64, color: AppTheme.secondaryText(context)),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -190,7 +191,7 @@ class _VehicleCard extends StatelessWidget {
                       color: AppTheme.surfaceHigh(context),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(Icons.local_shipping_rounded, color: AppTheme.lime),
+                    child: const AppIcon(Icons.local_shipping_rounded, color: AppTheme.lime),
                   ),
                   const SizedBox(width: 16),
                   Expanded(

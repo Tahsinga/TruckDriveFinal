@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../../core/theme.dart';
 import '../../core/travel.dart';
 import '../../services/route_service.dart';
+import '../../widgets/map_truck.dart';
 
 const _pickupColor = AppTheme.amber;
 const _dropoffColor = AppTheme.lime;
@@ -276,7 +277,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 ),
               ],
             ),
-            child: Icon(icon, size: 19, color: AppTheme.ink),
+            child: AppIcon(icon, size: 19, color: AppTheme.ink),
           ),
           const SizedBox(height: 4),
           Container(
@@ -304,7 +305,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, color: Colors.white),
+        icon: AppIcon(icon, color: Colors.white),
       ),
     );
   }
@@ -315,7 +316,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     Widget row(Color color, IconData icon, String label, LatLng? p, bool editing) {
       return Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          AppIcon(icon, size: 18, color: color),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

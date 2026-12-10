@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/initials_avatar.dart';
 import 'live_voice_call_screen.dart';
+import '../widgets/map_truck.dart';
 
 class CallingScreen extends StatefulWidget {
   const CallingScreen({super.key});
@@ -682,7 +683,7 @@ class _MetaPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppTheme.secondaryText(context)),
+          AppIcon(icon, size: 14, color: AppTheme.secondaryText(context)),
           const SizedBox(width: 4),
           Text(
             text,

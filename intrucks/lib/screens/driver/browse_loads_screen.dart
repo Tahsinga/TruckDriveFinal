@@ -4,13 +4,15 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
+import '../../core/work_mode.dart';
 import '../../core/truck_types.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
-import '../../widgets/eta_picker.dart';
 import '../../widgets/notification_badge.dart';
+import '../../widgets/offer_sheet.dart';
 import '../shipper/load_detail_screen.dart';
 import '../trips/trip_track_screen.dart';
+import '../../widgets/map_truck.dart';
 
 class BrowseLoadsScreen extends StatefulWidget {
   const BrowseLoadsScreen({super.key});
@@ -65,270 +67,15 @@ class _BrowseLoadsScreenState extends State<BrowseLoadsScreen> {
     );
   }
 
-  Future<void> _openBidSheet(Load load) async {
-    final priceC = TextEditingController(text: load.budget ?? '');
-    int? etaHours;
-    final noteC = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    int? selectedVehicleId;
-    bool sending = false;
-
-    InputDecoration deco(String label, IconData icon, {String? hint}) => InputDecoration(
-          labelText: label,
-          hintText: hint,
-          prefixIcon: Icon(icon, size: 20),
-          filled: true,
-          fillColor: AppTheme.darkSurfaceHigh,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppTheme.darkBorder),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppTheme.darkBorder),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: _accentGreen, width: 1.4),
-          ),
-        );
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final market = ctx.watch<MarketProvider>();
-        return Container(
-          decoration: const BoxDecoration(
-            color: AppTheme.darkSurface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 12,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: StatefulBuilder(
-              builder: (context, setSheetState) {
-                return SafeArea(
-                  top: false,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Make an offer',
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    load.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        // Route summary
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.darkSurfaceHigh,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppTheme.darkBorder),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.alt_route_rounded, size: 18, color: _accentGreen),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '${load.originCity}  →  ${load.destinationCity}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (load.budget != null) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                            decoration: BoxDecoration(
-                              color: AppTheme.amber.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppTheme.amber.withValues(alpha: 0.35)),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        "Shipper's budget",
-                                        style: TextStyle(fontSize: 12, color: Colors.white70),
-                                      ),
-                                      Text(
-                                        '\$${load.budget}',
-                                        style: const TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900,
-                                          color: AppTheme.amber,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => priceC.text = load.budget!,
-                                  style: TextButton.styleFrom(foregroundColor: AppTheme.amber),
-                                  child: const Text('Use this price',
-                                      style: TextStyle(fontWeight: FontWeight.w700)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 18),
-                        if (market.vehicles.isNotEmpty) ...[
-                          DropdownButtonFormField<int>(
-                            initialValue: selectedVehicleId,
-                            dropdownColor: AppTheme.darkSurfaceHigh,
-                            decoration: deco('Truck', Icons.local_shipping_rounded),
-                            items: market.vehicles
-                                .map((v) => DropdownMenuItem(
-                                      value: v.id,
-                                      child: Text('${v.make} ${v.model} · ${v.plateNumber}',
-                                          overflow: TextOverflow.ellipsis),
-                                    ))
-                                .toList(),
-                            onChanged: (val) => setSheetState(() => selectedVehicleId = val),
-                            validator: (v) => v == null ? 'Choose the truck for this load' : null,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        TextFormField(
-                          controller: priceC,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                          decoration: deco('Your price', Icons.attach_money_rounded),
-                          validator: (v) {
-                            final n = double.tryParse((v ?? '').trim());
-                            return (n == null || n <= 0) ? 'Enter a price' : null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        EtaPickerField(onChanged: (h) => etaHours = h),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: noteC,
-                          maxLines: 2,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: deco('Note to shipper (optional)', Icons.edit_note_rounded,
-                              hint: 'Experience, availability…'),
-                        ),
-                        const SizedBox(height: 20),
-                        ElevatedButton.icon(
-                          onPressed: sending
-                              ? null
-                              : () async {
-                                  if (!formKey.currentState!.validate()) return;
-                                  setSheetState(() => sending = true);
-                                  final m = context.read<MarketProvider>();
-                                  final messenger = ScaffoldMessenger.of(this.context);
-                                  final ok = await m.placeBid(
-                                    loadId: load.id,
-                                    price: priceC.text.trim(),
-                                    etaHours: etaHours!,
-                                    note: noteC.text.trim(),
-                                    vehicleId: selectedVehicleId,
-                                  );
-                                  if (!ctx.mounted) return;
-                                  setSheetState(() => sending = false);
-                                  if (ok) Navigator.pop(ctx);
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(ok
-                                          ? 'Offer sent to the shipper.'
-                                          : (m.error ?? 'Could not send your offer.')),
-                                      backgroundColor: ok ? AppTheme.leaf : Colors.redAccent,
-                                    ),
-                                  );
-                                },
-                          icon: sending
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.send_rounded, size: 18),
-                          label: Text(sending ? 'Sending…' : 'Send offer'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.lime,
-                            foregroundColor: AppTheme.ink,
-                            minimumSize: const Size.fromHeight(54),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                            textStyle:
-                                const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Future<void> _openBidSheet(Load load) => showOfferSheet(context, load);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: WorkMode.atWork,
+    builder: (context, atWork, _) => _build(context, atWork),
+  );
+
+  Widget _build(BuildContext context, bool atWork) {
     final market = context.watch<MarketProvider>();
     final activeTrip = market.activeTrip;
     // Only loads within the search range chosen in Settings.
@@ -444,7 +191,12 @@ class _BrowseLoadsScreenState extends State<BrowseLoadsScreen> {
                 ),
               ),
             ),
-            if (market.loading && all.isEmpty)
+            if (!atWork)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: _OffWorkPanel(),
+              )
+            else if (market.loading && all.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(child: CircularProgressIndicator(color: _accentGreen)),
@@ -468,10 +220,10 @@ class _BrowseLoadsScreenState extends State<BrowseLoadsScreen> {
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: _OpenLoadCard(
                         load: loads[index],
-                        onBid: activeTrip == null ? () => _openBidSheet(loads[index]) : null,
+                        offered: market.hasOffered(loads[index].id),
                         onOpen: () => _openDetails(loads[index]),
                         pinned: market.isPinned(loads[index].id),
                         onTogglePin: () => market.togglePin(loads[index].id),
@@ -600,7 +352,7 @@ class _HeaderStat extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: Colors.white.withValues(alpha: 0.85)),
+            AppIcon(icon, size: 18, color: Colors.white.withValues(alpha: 0.85)),
             const SizedBox(height: 6),
             Text(
               value,
@@ -746,10 +498,14 @@ class _RequestsEmpty extends StatelessWidget {
   }
 }
 
+/// A request in the list, kept short: what, where, when and the price.
+/// "View" (or a tap anywhere) opens the full details, where the driver
+/// makes an offer.
 class _OpenLoadCard extends StatelessWidget {
   final Load load;
-  /// Null while the driver is on another trip (bidding disabled).
-  final VoidCallback? onBid;
+
+  /// This driver already sent an offer on it.
+  final bool offered;
   final VoidCallback onOpen;
 
   /// Pinned loads stay at the top of the list (saved across restarts).
@@ -757,42 +513,38 @@ class _OpenLoadCard extends StatelessWidget {
   final VoidCallback onTogglePin;
   const _OpenLoadCard({
     required this.load,
-    required this.onBid,
+    required this.offered,
     required this.onOpen,
     required this.pinned,
     required this.onTogglePin,
   });
 
-  static const _accent = AppTheme.lime;
-
-  String _pickup() {
-    final raw = load.pickupDate.trim();
-    if (raw.isEmpty) return 'Pickup: flexible';
-    final d = DateTime.tryParse(raw);
-    return d == null ? raw : DateFormat('EEE d MMM').format(d);
-  }
-
-  String? _distance() {
+  String _meta() {
+    final parts = <String>[];
+    final d = DateTime.tryParse(load.pickupDate.trim());
+    parts.add(d != null ? DateFormat('EEE d MMM').format(d) : 'Flexible date');
+    if (load.requiredTruckType.trim().isNotEmpty) {
+      parts.add(truckTypeLabel(load.requiredTruckType));
+    }
     final km = load.estimatedDistanceKm;
-    if (km == null || km <= 0) return null;
-    return km >= 100 ? '${km.round()} km' : '${km.toStringAsFixed(1)} km';
+    if (km != null && km > 0) {
+      parts.add(km >= 100 ? '${km.round()} km' : '${km.toStringAsFixed(1)} km');
+    }
+    if (load.isMultiStop) parts.add('${load.stops.length} stops');
+    return parts.join('  ·  ');
   }
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppTheme.secondaryText(context);
-    final text = AppTheme.primaryText(context);
+    const muted = Colors.white60;
     final shipper = load.shipper;
-    final distance = _distance();
-
-    final chips = <(IconData, String)>[
-      (Icons.event_rounded, _pickup()),
-      if (load.weightKg.trim().isNotEmpty) (Icons.scale_rounded, '${load.weightKg} kg'),
-      if (load.requiredTruckType.trim().isNotEmpty)
-        (Icons.local_shipping_rounded, truckTypeLabel(load.requiredTruckType)),
-      if (distance != null) (Icons.straighten_rounded, distance),
-      if (load.isMultiStop) (Icons.alt_route_rounded, '${load.stops.length} stops'),
-    ];
+    final price = formatMoney(load.budget);
+    final who = shipper == null
+        ? null
+        : (shipper.companyName?.trim().isNotEmpty == true
+            ? shipper.companyName!
+            : '@${shipper.username}');
+    final offers = load.bidCount == 1 ? '1 offer' : '${load.bidCount} offers';
 
     return Material(
       color: AppTheme.darkSurfaceHigh,
@@ -801,239 +553,188 @@ class _OpenLoadCard extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: pinned ? AppTheme.amber.withValues(alpha: 0.6) : AppTheme.darkBorder,
+              color: pinned
+                  ? AppTheme.amber.withValues(alpha: 0.6)
+                  : AppTheme.darkBorder,
               width: pinned ? 1.5 : 1,
             ),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (load.image != null)
-                Hero(
-                  tag: 'load_image_${load.id}',
-                  child: Image.network(
-                    load.image!,
-                    height: 150,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            load.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: text,
-                              height: 1.25,
-                            ),
-                          ),
-                          if (load.cargoType.trim().isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Text(load.cargoType,
-                                style: TextStyle(color: muted, fontSize: 13)),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        onTogglePin();
-                      },
-                      tooltip: pinned ? 'Unpin' : 'Pin to top',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                        color: pinned ? AppTheme.amber : muted,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text('Budget', style: TextStyle(color: muted, fontSize: 11)),
-                        Text(
-                          load.budget != null ? '\$${load.budget}' : 'Open',
-                          style: const TextStyle(
-                            color: AppTheme.amber,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              // Route
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Row(
-                  children: [
-                    Column(
-                      children: [
-                        const Icon(Icons.radio_button_checked, size: 14, color: _accent),
-                        Container(
-                          width: 2,
-                          height: 18,
-                          margin: const EdgeInsets.symmetric(vertical: 2),
-                          color: Colors.white24,
-                        ),
-                        const Icon(Icons.location_on, size: 16, color: AppTheme.amber),
-                      ],
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _routeLine('From', load.origin, text, muted),
-                          const SizedBox(height: 12),
-                          _routeLine('To', load.destination, text, muted),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Detail chips
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final c in chips)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppTheme.darkBorder),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(c.$1, size: 14, color: muted),
-                            const SizedBox(width: 6),
-                            Text(
-                              c.$2,
-                              style: TextStyle(
-                                color: text,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Divider(height: 1, color: AppTheme.darkBorder),
-              // Footer: shipper + bids, actions
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (shipper != null)
-                            Row(
-                              children: [
-                                Icon(Icons.person_rounded, size: 14, color: muted),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    shipper.companyName?.trim().isNotEmpty == true
-                                        ? shipper.companyName!
-                                        : '@${shipper.username}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: text, fontSize: 12),
-                                  ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Hero(
+                    tag: 'load_image_${load.id}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        color: Colors.white.withValues(alpha: 0.06),
+                        child: load.image != null
+                            ? Image.network(
+                                load.image!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const AppIcon(
+                                  Icons.inventory_2_rounded,
+                                  color: AppTheme.amber,
                                 ),
-                                if (shipper.isVerified) ...[
-                                  const SizedBox(width: 4),
-                                  const Icon(Icons.verified_rounded, size: 13, color: _accent),
-                                ],
-                              ],
-                            ),
-                          const SizedBox(height: 2),
+                              )
+                            : const AppIcon(
+                                Icons.inventory_2_rounded,
+                                color: AppTheme.amber,
+                              ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          load.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${load.originCity}  →  ${load.destinationCity}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _meta(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        price ?? 'Open',
+                        style: const TextStyle(
+                          color: AppTheme.amber,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      InkResponse(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onTogglePin();
+                        },
+                        radius: 20,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8, left: 8),
+                          child: Icon(
+                            pinned
+                                ? Icons.push_pin_rounded
+                                : Icons.push_pin_outlined,
+                            color: pinned ? AppTheme.amber : muted,
+                            size: 19,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      who == null ? offers : '$who  ·  $offers',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
+                  ),
+                  if (offered)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.lime.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: AppTheme.lime,
+                          ),
+                          SizedBox(width: 4),
                           Text(
-                            load.bidCount == 1 ? '1 bid so far' : '${load.bidCount} bids so far',
-                            style: TextStyle(color: muted, fontSize: 12),
+                            'Offer sent',
+                            style: TextStyle(
+                              color: AppTheme.lime,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    TextButton(
+                  SizedBox(
+                    height: 34,
+                    child: FilledButton.tonal(
                       onPressed: onOpen,
-                      style: TextButton.styleFrom(foregroundColor: _accent),
-                      child: const Text('Details'),
-                    ),
-                    const SizedBox(width: 4),
-                    ElevatedButton(
-                      onPressed: onBid,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.lime,
-                        foregroundColor: AppTheme.ink,
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        minimumSize: const Size(0, 40),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.09),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.only(left: 14, right: 8),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Figtree',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      child: Text(onBid == null ? 'On a trip' : 'Bid now'),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('View'),
+                          Icon(Icons.chevron_right_rounded, size: 18),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _routeLine(String label, String value, Color text, Color muted) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 40,
-          child: Text(label,
-              style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w500)),
-        ),
-        Expanded(
-          child: Text(
-            value.isEmpty ? '—' : value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: text, fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1057,7 +758,7 @@ class _BusyBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.local_shipping_rounded, color: AppTheme.amber),
+            const AppIcon(Icons.local_shipping_rounded, color: AppTheme.amber),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1084,6 +785,72 @@ class _BusyBanner extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Requests while the driver is off work: nothing to see, one button back.
+class _OffWorkPanel extends StatelessWidget {
+  const _OffWorkPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.bedtime_rounded,
+              size: 40,
+              color: Colors.white60,
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            "You're off work",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "Shippers can't see you and no new requests come in. "
+            'Switch on when you are ready to drive.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white60, fontSize: 14, height: 1.4),
+          ),
+          const SizedBox(height: 22),
+          FilledButton.icon(
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              WorkMode.set(true);
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.lime,
+              foregroundColor: AppTheme.ink,
+              minimumSize: const Size(200, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.power_settings_new_rounded),
+            label: const Text(
+              'Start work',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -12,6 +12,7 @@ import '../../services/route_service.dart';
 import '../../widgets/full_screen_image.dart';
 import '../../widgets/status_pill.dart';
 import 'load_bids_screen.dart';
+import '../../widgets/map_truck.dart';
 
 const _accent = AppTheme.lime;
 const _muted = Colors.white70;
@@ -240,7 +241,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
                     Positioned(
                       right: -30,
                       bottom: -40,
-                      child: Icon(
+                      child: AppIcon(
                         Icons.local_shipping_rounded,
                         size: 170,
                         color: Colors.white.withValues(alpha: 0.10),
@@ -393,7 +394,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
                           color: _accent.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(f.$1, size: 18, color: _accent),
+                        child: AppIcon(f.$1, size: 18, color: _accent),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -673,7 +674,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: _accent),
+              AppIcon(icon, size: 18, color: _accent),
               const SizedBox(width: 8),
               Text(
                 title,
@@ -712,7 +713,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
   }) {
     final button = ElevatedButton.icon(
       onPressed: onPressed,
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
       label: Text(label),
       style: ElevatedButton.styleFrom(
         backgroundColor: AppTheme.lime,

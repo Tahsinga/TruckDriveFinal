@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/ringer.dart';
 import '../providers/call_signal_provider.dart';
 import '../widgets/call_widgets.dart';
 import '../widgets/initials_avatar.dart';
@@ -23,14 +22,12 @@ class IncomingCallScreen extends StatefulWidget {
 
 class _IncomingCallScreenState extends State<IncomingCallScreen> {
   CallSignalProvider? _signals;
-  Timer? _buzz;
   bool _done = false;
 
   @override
   void initState() {
     super.initState();
-    // Vibrate like a ringing phone until answered or declined.
-    _buzz = Timer.periodic(const Duration(milliseconds: 1400), (_) => HapticFeedback.heavyImpact());
+    // The ringtone and vibration come from Ringer (started in main.dart).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _signals = context.read<CallSignalProvider>()..addListener(_onSignals);
@@ -39,7 +36,6 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
 
   @override
   void dispose() {
-    _buzz?.cancel();
     _signals?.removeListener(_onSignals);
     super.dispose();
   }
@@ -52,7 +48,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   void _close(bool? answer) {
     if (_done || !mounted) return;
     _done = true;
-    _buzz?.cancel();
+    Ringer.stop();
     Navigator.of(context).pop(answer);
   }
 

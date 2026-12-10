@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import '../../screens/trips/trip_track_screen.dart';
 import '../../widgets/status_pill.dart';
+import '../../widgets/map_truck.dart';
 
 class LoadBidsScreen extends StatefulWidget {
   final Load load;
@@ -111,13 +112,13 @@ class _LoadBidsScreenState extends State<LoadBidsScreen> {
                       ? Image.network(
                           load.image!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
+                          errorBuilder: (_, _, _) => const AppIcon(
                             Icons.inventory_2_outlined,
                             size: 20,
                             color: AppTheme.lime,
                           ),
                         )
-                      : const Icon(
+                      : const AppIcon(
                           Icons.inventory_2_outlined,
                           size: 20,
                           color: AppTheme.lime,
