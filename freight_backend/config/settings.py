@@ -1,3 +1,4 @@
+import sys
 import os
 from pathlib import Path
 from datetime import timedelta
@@ -115,6 +116,7 @@ INSTALLED_APPS = [
     "calling",
     "messaging",
     "notifications",
+    "verification",
 ]
 
 MIDDLEWARE = [
@@ -264,6 +266,12 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Identity documents, face scans and truck photos. Kept outside MEDIA_ROOT so
+# the web server can never hand them out; only login-checked views send them.
+PRIVATE_MEDIA_ROOT = _env_str("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_media"))
+# Unverified accounts can't post loads, bid, or show up to shippers. Off while
+# running the test suite so older tests needn't verify every user.
+REQUIRE_VERIFICATION = _env_bool("REQUIRE_VERIFICATION", "test" not in sys.argv)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 JAZZMIN_SETTINGS = {

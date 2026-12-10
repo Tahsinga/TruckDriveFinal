@@ -67,3 +67,6 @@ test.py
 # User-uploaded content -- IDs, licenses, load/vehicle photos. Real user
 # data, must never be committed.
 freight_backend/media/
+
+# Identity photos and truck photos (verification). Never commit.
+freight_backend/private_media/

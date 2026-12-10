@@ -1,6 +1,8 @@
 #uvicorn config.asgi:application --host 0.0.0.0 --port 8000
 from datetime import timedelta
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -25,12 +27,14 @@ from .permissions import IsDriver, IsShipper, IsAdmin
 
 from notifications.utils import send_user_notification, broadcast_driver_notification
 from notifications.models import Notification
-
+from verification.gate import require_verified
 from .serializers import (
     BidSerializer, LoadSerializer, LocationPingSerializer, PaymentSerializer,
     ProofOfDeliverySerializer, PublicTripTrackingSerializer, RatingSerializer,
     TripSerializer, VehicleSerializer, SystemConfigurationSerializer,
 )
+
+User = get_user_model()
 
 
 _DRIVER_PRESENCE = {}
@@ -138,9 +142,18 @@ class PresenceNearbyView(APIView):
                 Trip.objects.filter(status__in=ACTIVE_TRIP_STATUSES)
                 .values_list("driver_id", flat=True)
             )
+            rows = list(_DRIVER_PRESENCE.values())
+            # Only drivers an admin has checked are shown to shippers.
+            cleared = set(
+                User.objects.filter(id__in=[r["id"] for r in rows])
+                .filter(Q(is_verified=True) | Q(role="admin"))
+                .values_list("id", flat=True)
+            ) if settings.REQUIRE_VERIFICATION else None
             results = []
-            for row in list(_DRIVER_PRESENCE.values()):
+            for row in rows:
                 if row["id"] == request.user.id or row["id"] in busy:
+                    continue
+                if cleared is not None and row["id"] not in cleared:
                     continue
                 if not live_driver_presence(row):
                     continue
@@ -289,6 +302,10 @@ class LoadViewSet(viewsets.ModelViewSet):
             status=Load.Status.OPEN,
             is_searching=True,
         ).exclude(status=Load.Status.CANCELLED)
+
+    def create(self, request, *args, **kwargs):
+        require_verified(request.user, "post a load")
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         load = serializer.save(shipper=self.request.user)
@@ -445,6 +462,10 @@ class BidViewSet(viewsets.ModelViewSet):
         if user.is_shipper:
             return Bid.objects.filter(load__shipper=user)
         return Bid.objects.filter(driver=user)
+
+    def create(self, request, *args, **kwargs):
+        require_verified(request.user, "send offers")
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         # One load at a time: a driver on an active trip can't bid.

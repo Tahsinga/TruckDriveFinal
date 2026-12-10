@@ -1,0 +1,372 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme.dart';
+import '../../core/verification_api.dart';
+import '../../providers/auth_provider.dart';
+import 'face_scan_screen.dart';
+import 'verify_details_screen.dart';
+import 'verify_photos_screen.dart';
+import 'verify_widgets.dart';
+
+const faceKinds = ['face_front', 'face_left', 'face_right', 'face_up', 'face_down'];
+
+/// "Verify my account": every step, what's done, and the Send button.
+class VerifyHubScreen extends StatefulWidget {
+  const VerifyHubScreen({super.key});
+
+  @override
+  State<VerifyHubScreen> createState() => _VerifyHubScreenState();
+}
+
+class _VerifyHubScreenState extends State<VerifyHubScreen> {
+  final _api = VerificationApi.instance;
+  String? _error;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final r = await _api.load();
+      if (r.isApproved && mounted) context.read<AuthProvider>().refreshMe();
+    } catch (e) {
+      if (mounted) setState(() => _error = _api.errorOf(e, 'Could not load. Check your connection.'));
+    }
+  }
+
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _load();
+  }
+
+  Future<void> _send() async {
+    setState(() => _sending = true);
+    try {
+      await _api.submit();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.verified_user_rounded, color: AppTheme.lime, size: 40),
+          title: const Text('Sent for review'),
+          content: const Text(
+            'Thank you. Our team is checking your details. You will get a notification as soon as you are approved.',
+          ),
+          actions: [
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) showError(context, _api.errorOf(e, 'Could not send. Try again.'));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDriver = context.watch<AuthProvider>().user?.isDriver ?? false;
+    return Scaffold(
+      backgroundColor: AppTheme.background(context),
+      appBar: AppBar(title: const Text('Verify my account')),
+      body: ValueListenableBuilder<VerificationRecord?>(
+        valueListenable: _api.record,
+        builder: (context, r, _) {
+          if (r == null) {
+            return Center(
+              child: _error == null
+                  ? const CircularProgressIndicator()
+                  : Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          FilledButton(onPressed: _load, child: const Text('Try again')),
+                        ],
+                      ),
+                    ),
+            );
+          }
+          final steps = _steps(r, isDriver);
+          final done = steps.where((s) => s.done).length;
+          return RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.of(context).padding.bottom),
+              children: [
+                _StatusCard(record: r, done: done, total: steps.length),
+                const SizedBox(height: 18),
+                for (var i = 0; i < steps.length; i++)
+                  _StepTile(
+                    number: i + 1,
+                    step: steps[i],
+                    locked: !r.editable && steps[i].lockable,
+                    onTap: () => _open(steps[i].screen),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.lock_rounded, size: 16, color: AppTheme.lime),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Only innTruck staff can see your photos and documents. They are used to keep drivers and shippers safe.',
+                        style: TextStyle(fontSize: 12.5, color: AppTheme.secondaryText(context)),
+                      ),
+                    ),
+                  ],
+                ),
+                if (r.editable) ...[
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 54,
+                    child: FilledButton.icon(
+                      onPressed: r.canSubmit && !_sending ? _send : null,
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 18, height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.ink))
+                          : const Icon(Icons.send_rounded),
+                      label: Text(
+                        r.canSubmit
+                            ? (r.isRejected ? 'Send again for review' : 'Send for review')
+                            : 'Finish all steps to send',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  List<_Step> _steps(VerificationRecord r, bool isDriver) {
+    bool filled(List<String> keys) => keys.every((k) => r.detail(k).trim().isNotEmpty);
+    final personalKeys = [
+      'first_name', 'last_name', 'phone', 'date_of_birth', 'national_id_number',
+      'home_address', 'city', 'country',
+      if (isDriver) ...['license_number', 'license_class', 'license_expiry'],
+      if (!isDriver && r.detail('company_name').isNotEmpty) 'company_reg_number',
+    ];
+    final kinKeys = ['next_of_kin_name', 'next_of_kin_relationship', 'next_of_kin_phone'];
+    final faces = faceKinds.where(r.photos.containsKey).length;
+    final docKinds = r.photoKinds.where((k) => k.required && !faceKinds.contains(k.kind)).toList();
+    final docsDone = docKinds.where((k) => r.photos.containsKey(k.kind)).length;
+    final truckKinds = r.vehiclePhotoKinds.where((k) => k.required).toList();
+    final trucksDone = r.trucks.isNotEmpty &&
+        r.trucks.every((t) => truckKinds.every((k) => t.photos.containsKey(k.kind)));
+
+    return [
+      _Step(
+        icon: Icons.badge_rounded,
+        title: 'Personal details',
+        subtitle: isDriver ? 'Name, date of birth, address and licence' : 'Name, date of birth and address',
+        done: filled(personalKeys),
+        screen: const VerifyDetailsScreen(section: DetailsSection.personal),
+      ),
+      _Step(
+        icon: Icons.family_restroom_rounded,
+        title: 'Next of kin',
+        subtitle: 'Someone we can call in an emergency',
+        done: filled(kinKeys),
+        screen: const VerifyDetailsScreen(section: DetailsSection.nextOfKin),
+      ),
+      _Step(
+        icon: Icons.face_retouching_natural_rounded,
+        title: 'Face scan',
+        subtitle: faces == 5 ? 'All 5 angles taken' : '$faces of 5 angles taken',
+        done: faces == 5,
+        screen: const FaceScanScreen(),
+      ),
+      _Step(
+        icon: Icons.credit_card_rounded,
+        title: isDriver ? 'ID and driver\'s licence' : 'ID documents',
+        subtitle: '$docsDone of ${docKinds.length} photos',
+        done: docKinds.isNotEmpty && docsDone == docKinds.length,
+        screen: const VerifyPhotosScreen(),
+      ),
+      if (r.needsVehicle)
+        _Step(
+          icon: Icons.local_shipping_rounded,
+          title: 'Truck photos',
+          subtitle: r.trucks.isEmpty
+              ? 'Add your truck, then photograph it'
+              : 'Every side, the cab and the papers',
+          done: trucksDone,
+          lockable: false, // new trucks can be added any time
+          screen: const VerifyTrucksScreen(),
+        ),
+    ];
+  }
+}
+
+class _Step {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool done;
+  final bool lockable;
+  final Widget screen;
+  const _Step({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.done,
+    required this.screen,
+    this.lockable = true,
+  });
+}
+
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({required this.record, required this.done, required this.total});
+
+  final VerificationRecord record;
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = record;
+    late final Color color;
+    late final IconData icon;
+    late final String title;
+    late final String body;
+    if (r.isApproved) {
+      color = AppTheme.lime;
+      icon = Icons.verified_rounded;
+      title = 'You are verified';
+      body = 'Your account is approved. Thank you for helping keep innTruck safe.';
+    } else if (r.isPending) {
+      color = AppTheme.amber;
+      icon = Icons.hourglass_top_rounded;
+      title = 'Waiting for review';
+      body = 'We are checking your details. This usually takes less than a day. You will get a notification.';
+    } else if (r.isRejected) {
+      color = const Color(0xFFF47C74);
+      icon = Icons.error_outline_rounded;
+      title = 'Please fix a few things';
+      body = r.rejectionReason.isEmpty ? 'Check your details and send again.' : r.rejectionReason;
+    } else {
+      color = AppTheme.lime;
+      icon = Icons.shield_rounded;
+      title = 'Get verified to start working';
+      body = 'Before you can post loads or take jobs, we need to know who you are. It takes about 10 minutes.';
+    }
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(title,
+                    style: TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800, color: AppTheme.primaryText(context))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(body, style: TextStyle(height: 1.4, color: AppTheme.secondaryText(context))),
+          if (r.editable) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : done / total,
+                minHeight: 8,
+                color: AppTheme.lime,
+                backgroundColor: AppTheme.border(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text('$done of $total steps done',
+                style: TextStyle(fontSize: 12.5, color: AppTheme.secondaryText(context))),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StepTile extends StatelessWidget {
+  const _StepTile({required this.number, required this.step, required this.locked, required this.onTap});
+
+  final int number;
+  final _Step step;
+  final bool locked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: AppTheme.surface(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: step.done ? AppTheme.lime.withValues(alpha: 0.5) : AppTheme.border(context)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: step.done ? AppTheme.lime : AppTheme.softAccent(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(step.done ? Icons.check_rounded : step.icon,
+                      color: step.done ? AppTheme.ink : AppTheme.lime),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$number. ${step.title}',
+                          style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primaryText(context))),
+                      const SizedBox(height: 2),
+                      Text(step.subtitle,
+                          style: TextStyle(fontSize: 13, color: AppTheme.secondaryText(context))),
+                    ],
+                  ),
+                ),
+                Icon(locked ? Icons.lock_outline_rounded : Icons.chevron_right_rounded,
+                    color: AppTheme.secondaryText(context)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

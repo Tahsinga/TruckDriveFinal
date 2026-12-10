@@ -1,0 +1,173 @@
+import io
+import shutil
+import tempfile
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import Image
+from rest_framework.test import APITestCase
+
+from marketplace import views as market_views
+from marketplace.models import Vehicle
+from verification import rules
+from verification.models import Verification
+
+User = get_user_model()
+TMP = tempfile.mkdtemp()
+
+
+def photo(name="p.jpg"):
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(buf, "JPEG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
+
+
+DETAILS = {
+    "first_name": "Rudo", "last_name": "Moyo", "phone": "+263771234567",
+    "national_id_number": "63-123456-A-12", "date_of_birth": "1990-04-02",
+    "home_address": "12 Samora Rd", "city": "Harare", "country": "Zimbabwe",
+    "next_of_kin_name": "Tendai Moyo", "next_of_kin_relationship": "Brother",
+    "next_of_kin_phone": "+263772222222",
+}
+
+
+@override_settings(PRIVATE_MEDIA_ROOT=TMP, REQUIRE_VERIFICATION=True)
+class VerificationFlowTests(APITestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TMP, ignore_errors=True)
+
+    def setUp(self):
+        self.driver = User.objects.create_user(username="drv", password="x12345", role="driver")
+        self.shipper = User.objects.create_user(username="shp", password="x12345", role="shipper")
+        self.admin = User.objects.create_user(username="adm", password="x12345", role="admin")
+        self.other = User.objects.create_user(username="oth", password="x12345", role="driver")
+
+    def fill_driver(self):
+        self.client.force_authenticate(self.driver)
+        body = dict(DETAILS, license_number="L123", license_class="EC",
+                    license_expiry=str(date(2030, 1, 1)))
+        self.assertEqual(self.client.patch("/api/verification/", body, format="json").status_code, 200)
+        for kind in rules.DRIVER_PHOTOS:
+            r = self.client.post("/api/verification/photos/", {"kind": kind, "image": photo()})
+            self.assertEqual(r.status_code, 201, r.content)
+        truck = Vehicle.objects.create(owner=self.driver, truck_type=Vehicle._meta.get_field(
+            "truck_type").choices[0][0], plate_number="ABC123", capacity_tonnes=10)
+        for kind in rules.VEHICLE_PHOTOS:
+            r = self.client.post(f"/api/verification/vehicles/{truck.id}/photos/",
+                                 {"kind": kind, "image": photo()})
+            self.assertEqual(r.status_code, 201, r.content)
+        return truck
+
+    def test_cannot_submit_until_complete(self):
+        self.client.force_authenticate(self.driver)
+        res = self.client.get("/api/verification/")
+        self.assertEqual(res.data["status"], "not_submitted")
+        self.assertFalse(res.data["can_submit"])
+        self.assertIn("Next of kin: name", res.data["missing"])
+        self.assertIn("At least one truck", res.data["missing"])
+        self.assertEqual(self.client.post("/api/verification/submit/").status_code, 400)
+
+    def test_full_driver_flow_approve(self):
+        self.fill_driver()
+        res = self.client.get("/api/verification/")
+        self.assertEqual(res.data["missing"], [])
+        self.assertEqual(self.client.post("/api/verification/submit/").data["status"], "pending")
+        # Locked while waiting for review.
+        self.assertEqual(self.client.patch("/api/verification/", {"city": "Bulawayo"},
+                                           format="json").status_code, 409)
+
+        self.client.force_authenticate(self.admin)
+        queue = self.client.get("/api/admin/verifications/")
+        self.assertEqual([r["user_id"] for r in queue.data["results"]], [self.driver.id])
+        self.assertEqual(queue.data["counts"]["pending"], 1)
+        detail = self.client.get(f"/api/admin/verifications/{self.driver.id}/").data
+        self.assertEqual(detail["details"]["next_of_kin_name"], "Tendai Moyo")
+        self.assertEqual(len(detail["vehicles"][0]["photos"]), len(rules.VEHICLE_PHOTOS))
+        # Admin can open the private photos.
+        url = detail["photos"]["face_left"]["url"]
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+        self.client.post(f"/api/admin/verifications/{self.driver.id}/approve/")
+        self.driver.refresh_from_db()
+        self.assertTrue(self.driver.is_verified)
+        self.assertEqual(Verification.objects.get(user=self.driver).status, "approved")
+
+    def test_reject_needs_reason_and_reopens_editing(self):
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        self.client.force_authenticate(self.admin)
+        url = f"/api/admin/verifications/{self.driver.id}/reject/"
+        self.assertEqual(self.client.post(url, {}, format="json").status_code, 400)
+        self.client.post(url, {"reason": "Face photo is blurry"}, format="json")
+        self.client.force_authenticate(self.driver)
+        res = self.client.get("/api/verification/")
+        self.assertEqual(res.data["status"], "rejected")
+        self.assertEqual(res.data["rejection_reason"], "Face photo is blurry")
+        self.assertTrue(res.data["can_submit"])
+        self.assertEqual(self.client.patch("/api/verification/", {"city": "Gweru"},
+                                           format="json").status_code, 200)
+
+    def test_photos_are_private(self):
+        self.client.force_authenticate(self.driver)
+        self.client.post("/api/verification/photos/", {"kind": "face_front", "image": photo()})
+        url = self.client.get("/api/verification/").data["photos"]["face_front"]["url"]
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(url).status_code, 401)
+
+    def test_rejects_non_image(self):
+        self.client.force_authenticate(self.driver)
+        bad = SimpleUploadedFile("x.jpg", b"not an image", content_type="image/jpeg")
+        r = self.client.post("/api/verification/photos/", {"kind": "face_front", "image": bad})
+        self.assertEqual(r.status_code, 400)
+
+    def test_cannot_upload_to_someone_elses_truck(self):
+        truck = Vehicle.objects.create(owner=self.other, truck_type=Vehicle._meta.get_field(
+            "truck_type").choices[0][0], plate_number="ZZZ999", capacity_tonnes=5)
+        self.client.force_authenticate(self.driver)
+        r = self.client.post(f"/api/verification/vehicles/{truck.id}/photos/",
+                             {"kind": "front", "image": photo()})
+        self.assertEqual(r.status_code, 404)
+
+    def test_non_admin_cannot_review(self):
+        self.client.force_authenticate(self.driver)
+        self.assertEqual(self.client.get("/api/admin/verifications/").status_code, 403)
+        self.assertEqual(self.client.post(
+            f"/api/admin/verifications/{self.driver.id}/approve/").status_code, 403)
+
+    def test_shipper_needs_only_personal_details(self):
+        self.client.force_authenticate(self.shipper)
+        self.client.patch("/api/verification/", DETAILS, format="json")
+        for kind in rules.SHIPPER_PHOTOS:
+            self.client.post("/api/verification/photos/", {"kind": kind, "image": photo()})
+        res = self.client.get("/api/verification/")
+        self.assertEqual(res.data["missing"], [])
+        self.assertFalse(res.data["needs_vehicle"])
+
+    def test_unverified_blocked_from_posting_and_bidding(self):
+        self.client.force_authenticate(self.shipper)
+        r = self.client.post("/api/loads/", {"title": "x"}, format="json")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.data["code"], "verification_required")
+        self.client.force_authenticate(self.driver)
+        r = self.client.post("/api/bids/", {"load": 1, "price": "10"}, format="json")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.data["code"], "verification_required")
+
+    def test_unverified_driver_hidden_from_shippers(self):
+        market_views._DRIVER_PRESENCE.clear()
+        self.addCleanup(market_views._DRIVER_PRESENCE.clear)
+        self.client.force_authenticate(self.driver)
+        self.client.post("/api/presence/update/",
+                         {"lat": -17.83, "lng": 31.05, "is_online": True}, format="json")
+        self.client.force_authenticate(self.shipper)
+        q = "/api/presence/nearby/?lat=-17.83&lng=31.05&radius_km=10"
+        self.assertEqual(self.client.get(q).data["results"], [])
+        User.objects.filter(pk=self.driver.pk).update(is_verified=True)
+        self.assertEqual(len(self.client.get(q).data["results"]), 1)

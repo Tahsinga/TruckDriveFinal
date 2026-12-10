@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
+import '../core/verification_api.dart';
 import '../core/push_notification_service.dart';
 import '../models/models.dart';
 
@@ -208,6 +209,7 @@ class AuthProvider extends ChangeNotifier {
     // Needs a valid bearer token, so unregister before clearing it.
     await PushNotificationService.unregisterToken();
     await _api.clearTokens();
+    VerificationApi.instance.clear();
     user = null;
     status = AuthStatus.unauthenticated;
     notifyListeners();

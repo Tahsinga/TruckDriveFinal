@@ -3,30 +3,33 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>TruckRequest — Dispatch Console</title>
+<title>innTruck — Admin Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Archivo:wght@800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root{
-    --ink:#0c2624; --ink-2:#13403b; --ink-3:#1b524b;
-    --teal:#12b3a6; --teal-deep:#0b5e58; --teal-soft:#e3f4f1;
-    --amber:#f0a338; --amber-soft:#fdf0db; --amber-deep:#9a6213;
-    --paper:#f5f7f5; --surface:#ffffff; --surface-2:#fbfcfb;
-    --line:#e4e9e6; --line-2:#eef2f0;
-    --text:#13211f; --muted:#5d6c68; --faint:#8b9893;
-    --green:#1f9d6b; --green-soft:#e3f5ec;
-    --violet:#7a5af0; --violet-soft:#ece8fd;
-    --red:#d4584f; --red-soft:#fbe9e7;
-    --blue:#2f7fd1; --blue-soft:#e6f1fb;
-    --shadow:0 1px 2px rgba(12,38,36,.06),0 6px 20px -8px rgba(12,38,36,.14);
-    --shadow-lg:0 24px 60px -20px rgba(12,38,36,.35);
+    color-scheme:dark;
+    /* innTruck app palette: near-black ink, lime accent, amber for money. */
+    --ink:#0b0d0a; --ink-2:#11140f; --ink-3:#1a1e17;
+    --teal:#87ee3d; --teal-deep:#a6f56b; --teal-soft:rgba(135,238,61,.12);
+    --amber:#ef9f27; --amber-soft:rgba(239,159,39,.14); --amber-deep:#f5b552;
+    --paper:#0b0d0a; --surface:#151813; --surface-2:#1a1e17;
+    --line:#2f352b; --line-2:#232820;
+    --text:#eef2ea; --muted:#a3ad9e; --faint:#737c6e;
+    --green:#5bd98a; --green-soft:rgba(91,217,138,.13);
+    --violet:#b49cfb; --violet-soft:rgba(180,156,251,.14);
+    --red:#f47c74; --red-soft:rgba(244,124,116,.14);
+    --blue:#6fb0f2; --blue-soft:rgba(111,176,242,.14);
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px -12px rgba(0,0,0,.6);
+    --shadow-lg:0 30px 70px -20px rgba(0,0,0,.75);
     --r:14px; --r-sm:10px;
     --rail-w:248px;
-    --d-font:"Space Grotesk",system-ui,sans-serif;
-    --b-font:"Inter",system-ui,sans-serif;
+    --d-font:"Figtree",system-ui,sans-serif;
+    --b-font:"Figtree",system-ui,sans-serif;
     --m-font:"Space Mono",ui-monospace,monospace;
+    --logo-font:"Archivo","Figtree",system-ui,sans-serif;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -486,6 +489,124 @@
   .phone-prev{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
   .phone-prev .ic{width:30px;height:30px;border-radius:8px;background:#ffb020;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
   @media(max-width:980px){ .live{grid-template-columns:1fr} .live-side{height:auto;min-height:0} .live-scroll{max-height:60vh} #live-map{height:60vh} }
+  /* ---------- innTruck dark theme: overrides for colours set inline above ---------- */
+  #auth{background:
+      radial-gradient(1100px 520px at 85% -10%, rgba(135,238,61,.13), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(239,159,39,.08), transparent 55%),
+      var(--ink)}
+  .auth-card{border:1px solid var(--line)}
+  .auth-aside{background:linear-gradient(160deg,#0f120d 0%,#171b14 100%);color:#e7ece3;border-right:1px solid var(--line)}
+  .auth-aside p{color:#a3ad9e}
+  .auth-aside .flow span{color:#c9d1c4;background:rgba(135,238,61,.06);border-color:rgba(135,238,61,.16)}
+  .logo{font-family:var(--logo-font);font-weight:800;letter-spacing:-.03em;color:#fff;display:inline-flex;align-items:center;gap:9px}
+  .logo b{color:var(--teal);font-weight:800}
+  .logo .mark{width:30px;height:30px;border-radius:9px;background:var(--teal);display:grid;place-items:center;flex:none}
+  .auth-aside .brand,.rail .brand{font-family:var(--logo-font);font-size:22px}
+  .btn{color:#0b0d0a}
+  .btn:hover{background:#9cf35e}
+  .btn.ghost:hover{background:#2c3228}
+  .btn.amber{color:#1d1303}
+  .btn.amber:hover{background:#f5ad3e}
+  .btn.danger{color:#ffb3ac}
+  .btn.danger:hover{background:rgba(244,124,116,.24)}
+  .btn.green{background:var(--green);color:#06200f}
+  .btn.green:hover{background:#74e6a0}
+  .field input:focus,.field select:focus,.field textarea:focus{background:var(--surface)}
+  .rail{background:linear-gradient(180deg,#0f120d 0%,#0b0d0a 100%);color:#c9d1c4;border-right:1px solid var(--line-2)}
+  .rail .role-badge{background:rgba(255,255,255,.03);border-color:var(--line-2)}
+  .rail .role-badge .av{color:#0b0d0a}
+  .rail .role-badge .rl,.rail .railfoot .api{color:#8f998a}
+  .navlbl{color:#6f7969}
+  .nav button{color:#b9c2b4}
+  .nav button.on{color:#0b0d0a}
+  .nav button.on .cnt{color:#0b0d0a}
+  .nav button .cnt.alert{background:var(--amber);color:#1d1303}
+  .topbar{background:rgba(11,13,10,.82);border-bottom-color:var(--line-2)}
+  .route .line .o,.route .line .d{background:var(--surface)}
+  .skel{background:linear-gradient(100deg,var(--line-2) 30%,#2a3025 50%,var(--line-2) 70%);background-size:200% 100%}
+  .scrim{background:rgba(0,0,0,.62)}
+  .modal{border:1px solid var(--line)}
+  .toast{background:#1f241c;color:#eef2ea;border:1px solid var(--line)}
+  .chat-bubble.mine{color:#0b0d0a}
+  .filters select,.filters input,.toolbar .search input{color:var(--text)}
+  select option{background:var(--surface);color:var(--text)}
+  input::placeholder,textarea::placeholder{color:var(--faint)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2c3228;border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+  ::-webkit-scrollbar-track{background:transparent}
+  /* Maps look like the app: OSM tiles inverted into a dark map. */
+  #map .leaflet-tile-pane,#live-map .leaflet-tile-pane,.vmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.6)}
+  .leaflet-container{background:#1b1f18}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--text)}
+  .leaflet-control-attribution{background:rgba(11,13,10,.7)!important;color:#8f998a}
+  .leaflet-control-attribution a{color:#b9c2b4}
+  .leaflet-bar a{background:var(--surface);color:var(--text);border-color:var(--line)}
+  .live-truck{background:#151813;box-shadow:0 0 0 4px rgba(135,238,61,.35),0 2px 6px rgba(0,0,0,.5)}
+  /* Messages: WhatsApp layout in the dark palette */
+  .wa{--wa-bar:#1a1e17;--wa-green:#87ee3d;--wa-out:#24391a;--wa-in:#1f241c;--wa-meta:#8c9688;
+    --wa-text:#e9ede6;--wa-sub:#8c9688;--wa-line:#262b22;background:var(--surface)}
+  .wa-side{background:var(--surface)}
+  .wa-main,.wa-thread{background-color:#0f120d}
+  .wa-thread{background-image:radial-gradient(rgba(135,238,61,.05) 1px,transparent 1.4px)}
+  .wa-icon{color:#a3ad9e} .wa-icon:hover{background:rgba(255,255,255,.06)}
+  .wa-search{color:#8c9688}
+  .wa-item:hover{background:#1c2019} .wa-item.on{background:#22271f}
+  .wa-item.unread .wa-time{color:var(--teal)}
+  .wa-badge{background:var(--teal);color:#0b0d0a}
+  .wa-sec,.wa-back{color:var(--teal)} .wa-back:hover{background:#1c2019}
+  .wa-chip{background:#1f241c;color:#a3ad9e}
+  .wa-chip.wa-sys{background:rgba(239,159,39,.16);color:#f3d7a6}
+  .wa-input{background:#242a20}
+  .wa-send{color:#0b0d0a} .wa-send:hover{background:#9cf35e}
+  .wa-tick{color:#7d8778}
+  .wa-imp{color:var(--amber)}
+  .wa-empty{background:#0f120d;border-bottom-color:var(--teal)}
+  .wa-empty h3{color:#e9ede6}
+  .wa-empty-ic{background:#1f241c}
+  .stars .off{color:#3a4135}
+  /* ---------- Verification review ---------- */
+  .segc{margin-left:4px;color:var(--amber);font-weight:700}
+  .vq{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .vq-card{display:flex;align-items:center;gap:14px;text-align:left;background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--r);padding:12px 14px;color:var(--text);transition:.15s;font:inherit;min-width:0}
+  .vq-card:hover{border-color:var(--teal);transform:translateY(-1px)}
+  .vq-card .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vq-txt{flex:1;min-width:0}
+  .vq-st{flex:none;align-self:flex-start}
+  .vq-face{width:56px;height:56px;border-radius:50%;overflow:hidden;flex:none;background:var(--teal-soft);color:var(--teal);
+    display:grid;place-items:center;font-weight:800;font-size:20px;border:2px solid var(--line)}
+  .vq-face.lg{width:72px;height:72px;font-size:26px;border-color:var(--teal)}
+  .vq-face img{width:100%;height:100%;object-fit:cover;display:block}
+  .modal.xwide{max-width:1060px}
+  .vfaces{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:10px;margin-bottom:18px;align-items:end}
+  .vdocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+  .vph{margin:0;min-width:0}
+  .vph .ph{aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line);
+    display:grid;place-items:center;color:var(--faint);font-size:12px;cursor:zoom-in;transition:.15s}
+  .vdocs .vph .ph{aspect-ratio:4/3}
+  .vph .ph:hover{border-color:var(--teal)}
+  .vph .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .vph .ph.none{border-style:dashed;cursor:default;color:var(--red)}
+  .vph .ph.pdf{color:var(--amber);font-weight:800;font-size:18px;cursor:pointer}
+  .vph .ph.broken{cursor:default}
+  .vph figcaption{font-size:12px;color:var(--muted);margin-top:5px;text-align:center}
+  .vph.big figcaption{color:var(--teal);font-weight:600}
+  .vtruck{border:1px solid var(--line);border-radius:12px;padding:12px 12px 0;margin-bottom:12px;background:var(--surface-2)}
+  .vtruck-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+  .vtruck-h span{color:var(--muted);font-size:13px}
+  .vwarn{background:var(--amber-soft);color:#f6d29a;border:1px solid rgba(239,159,39,.3);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+  .vwarn.red{background:var(--red-soft);color:#ffc3bd;border-color:rgba(244,124,116,.3)}
+  .vchecks{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px 4px;margin-bottom:14px}
+  .vchecks .check{margin:6px 0 10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .chip{border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:999px;padding:5px 10px;font-size:12px}
+  .chip:hover{border-color:var(--teal)}
+  .lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.9);display:grid;place-items:center;padding:30px;cursor:zoom-out}
+  .lightbox img{max-width:94vw;max-height:86vh;border-radius:10px;cursor:zoom-in;transition:transform .2s}
+  .lightbox img.zoom{transform:scale(2);cursor:zoom-out}
+  .lightbox .lb-cap{position:fixed;bottom:18px;left:0;right:0;text-align:center;color:#c9d1c4;font-size:13px}
+  .lightbox .x{position:fixed;top:16px;right:18px;border:0;background:#1f241c;color:#fff;width:38px;height:38px;border-radius:10px;font-size:20px}
+  @media(max-width:700px){ .vfaces{grid-template-columns:repeat(3,1fr)} }
 </style>
 </head>
 <body>
@@ -494,10 +615,10 @@
 <div id="auth">
   <div class="auth-card">
     <aside class="auth-aside">
-      <div class="brand">◳ TruckRequest</div>
-      <h1>The admin console for the TruckRequest marketplace.</h1>
+      <div class="brand logo">inn<b>Truck</b></div>
+      <h1>The admin console for the innTruck marketplace.</h1>
       <p>Onboard drivers and shippers, verify their documents, and watch every load move from pickup to escrow release.</p>
-      <svg class="route-deco" viewBox="0 0 100 2" preserveAspectRatio="none"><line x1="0" y1="1" x2="100" y2="1" stroke="#2c6f67" stroke-width="2" stroke-dasharray="3 3"/></svg>
+      <svg class="route-deco" viewBox="0 0 100 2" preserveAspectRatio="none"><line x1="0" y1="1" x2="100" y2="1" stroke="#87ee3d" stroke-width="2" stroke-dasharray="3 3"/></svg>
       <div class="flow">
         <span>Post</span><span>Bid</span><span>Accept</span><span>Track</span><span>Deliver</span><span>Release</span><span>Rate</span>
       </div>
@@ -505,7 +626,7 @@
     <main class="auth-main">
       <h2 class="auth-title">Administrator sign in</h2>
       <p class="auth-lede">Use your admin account to manage the platform.</p>
-      <div class="auth-note"><span>ℹ</span><span>Drivers and shippers sign in on the TruckRequest mobile app. Their accounts can't open this console.</span></div>
+      <div class="auth-note"><span>ℹ</span><span>Drivers and shippers sign in on the innTruck mobile app. Their accounts can't open this console.</span></div>
 
       <form id="form-login" onsubmit="return Auth.login(event)">
         <div class="field"><label>Username</label><input name="username" autocomplete="username" required></div>
@@ -526,7 +647,7 @@
 <!-- ============ APP ============ -->
 <div id="app">
   <aside class="rail" id="rail">
-    <div class="brand">◳ TruckRequest</div>
+    <div class="brand logo">inn<b>Truck</b></div>
     <div class="role-badge">
       <div class="av" id="r-av">–</div>
       <div style="min-width:0"><div class="nm" id="r-name">–</div><div class="rl" id="r-role">–</div></div>
@@ -663,7 +784,7 @@ const Auth = {
     Auth.logout(); return false;
   },
   logout(){
-    State.access=State.refresh=State.user=null; saveSession();
+    State.access=State.refresh=State.user=null; saveSession(); Secure.clear();
     document.getElementById("app").classList.remove("show");
     document.getElementById("auth").style.display="grid";
   }
@@ -761,6 +882,7 @@ const UI = {
       overview:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
       drivers:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
       shippers:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+      verify:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8M15 9h3M15 13h3"/>',
       admins:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>',
       live:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
       loads:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
@@ -776,7 +898,7 @@ const UI = {
     const svg = v=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" '+
       'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[v]+'</svg>';
     const groups = [
-      ["Accounts", [["overview","Overview"],["drivers","Drivers"],["shippers","Shippers"],["admins","Admins"]]],
+      ["Accounts", [["overview","Overview"],["verify","Verification"],["drivers","Drivers"],["shippers","Shippers"],["admins","Admins"]]],
       ["Operations", [["live","Live map"],["loads","Loads"],["bids","Bids"],["trips","Trips"],["vehicles","Vehicles"],["payments","Payments"]]],
       ["Communication", [["messages","Messages"],["announcements","Announcements"]]],
       ["Platform", [["reviews","Reviews"],["settings","Settings"]]],
@@ -806,7 +928,7 @@ function toast(msg,kind){ const t=document.createElement("div"); t.className="to
 
 /* ---------------- Modal ---------------- */
 const Modal = {
-  open(html){ document.getElementById("modal").innerHTML=html;
+  open(html){ const m=document.getElementById("modal"); m.classList.remove("xwide"); m.innerHTML=html;
     document.getElementById("modal-scrim").classList.add("show"); },
   close(){ document.getElementById("modal-scrim").classList.remove("show");
     if(Track._timer){ clearInterval(Track._timer); Track._timer=null; } },
@@ -822,6 +944,7 @@ const Router = {
     State.view=v; UI.setActive(v); UI.toggleRail(false);
     try{
       if(v==="overview") return await Views.overview();
+      if(v==="verify")   return await Verify.open();
       if(PEOPLE[v])      return await People.list(v);
       if(v==="loads")    return await Views.adminLoads();
       if(v==="bids")     return await Views.adminBids();
@@ -854,12 +977,13 @@ const Views = {
       '<button class="btn sm" onclick="People.form(\'drivers\')">+ Driver</button>');
     UI.content(UI.skeletons(4));
     const soft = p=>API.get(p).catch(()=>null);
-    const [drv, drvPend, shp, shpPend, openLoads, bids, trips] = await Promise.all([
+    const [drv, drvPend, shp, shpPend, openLoads, bids, trips, review] = await Promise.all([
       API.get("/admin/users/?page_size=1&role="+PEOPLE.drivers.roles),
       API.get("/admin/users/?page_size=5&is_active=true&is_verified=false&role="+PEOPLE.drivers.roles),
       API.get("/admin/users/?page_size=1&role="+PEOPLE.shippers.roles),
       API.get("/admin/users/?page_size=5&is_active=true&is_verified=false&role="+PEOPLE.shippers.roles),
       soft("/loads/?status=open"), soft("/bids/"), soft("/trips/"),
+      soft("/admin/verifications/?status=pending"),
     ]);
     const pendD=countOf(drvPend), pendS=countOf(shpPend);
     UI.setCount("drivers",pendD); UI.setCount("shippers",pendS);
@@ -877,17 +1001,30 @@ const Views = {
       quick("shippers","📦","var(--teal-soft)","Add a shipper","Create an account for someone with goods to move")+
     '</div>';
 
+    const waiting=(review&&review.results)||[];
+    UI.setCount("verify",waiting.length);
+    html+=sec("Waiting for review"+(waiting.length?" ("+waiting.length+")":""),'<button class="btn ghost sm" onclick="Router.go(\'verify\')">Open verification</button>')+
+      (waiting.length
+        ? '<div class="vq" style="margin-bottom:24px">'+waiting.slice(0,6).map(r=>
+            '<button class="vq-card" onclick="Verify.review('+Number(r.user_id)+')">'+
+            '<div class="vq-face"'+(r.face_url?' data-secure="'+esc(r.face_url)+'"':'')+'><span>'+esc(initials(r.full_name||r.username))+'</span></div>'+
+            '<div class="vq-txt"><div class="nm">'+esc(r.full_name||r.username)+'</div>'+
+            '<div class="row-s">'+esc(titleCase(r.role))+' · sent '+esc(timeAgo(r.submitted_at))+'</div></div>'+
+            '<div class="vq-st"><span class="btn sm">Review</span></div></button>').join("")+'</div>'
+        : '<div class="hint" style="margin:-4px 2px 24px">No one is waiting. When someone sends their documents from the app, they show up here.</div>');
     html+='<div class="attn">'+
-      '<div>'+sec("Drivers to verify",'<button class="btn ghost sm" onclick="People.list(\'drivers\',{status:\'pending\'})">See all</button>')+
+      '<div>'+sec("Drivers not verified",'<button class="btn ghost sm" onclick="People.list(\'drivers\',{status:\'pending\'})">See all</button>')+
         attnList(asList(drvPend),"drivers","No drivers waiting. New sign-ups from the app appear here.")+'</div>'+
-      '<div>'+sec("Shippers to verify",'<button class="btn ghost sm" onclick="People.list(\'shippers\',{status:\'pending\'})">See all</button>')+
+      '<div>'+sec("Shippers not verified",'<button class="btn ghost sm" onclick="People.list(\'shippers\',{status:\'pending\'})">See all</button>')+
         attnList(asList(shpPend),"shippers","No shippers waiting.")+'</div>'+
     '</div>';
     UI.content(html);
+    Secure.hydrate(document.getElementById("content"));
   },
 
   /* ---------- SIDEBAR BADGES ---------- */
   async refreshPendingCounts(){
+    Verify.refreshCount();
     try{
       const q = r=>API.get("/admin/users/?page_size=1"+STATUS_FILTERS.pending+"&role="+r);
       const [d,s] = await Promise.all([q(PEOPLE.drivers.roles), q(PEOPLE.shippers.roles)]);
@@ -1408,7 +1545,7 @@ const AUDIENCES=[["drivers","All drivers"],["shippers","All shippers"],["everyon
 const Announce = {
   _aud:"drivers",
   async open(){
-    UI.page("Announcements","Send a message to a whole group. It pops up on their phones, marked Important, and stays pinned in their TruckRequest Support chat.");
+    UI.page("Announcements","Send a message to a whole group. It pops up on their phones, marked Important, and stays pinned in their innTruck Support chat.");
     UI.content(
       '<div class="grid2" style="align-items:start;gap:20px">'+
         '<div class="card" style="padding:18px">'+
@@ -1452,7 +1589,7 @@ const Announce = {
     btn.disabled=true;
     try{
       const a=await API.post("/admin/announcements/",{title,message,audience:Announce._aud});
-      toast("Sent to "+a.recipients+" "+(a.recipients===1?"person":"people")+". It is also in their TruckRequest Support chat.","ok"); Views.refreshMessageCount();
+      toast("Sent to "+a.recipients+" "+(a.recipients===1?"person":"people")+". It is also in their innTruck Support chat.","ok"); Views.refreshMessageCount();
       document.getElementById("ann-title").value=""; document.getElementById("ann-msg").value=""; Announce.preview();
       Announce.history();
     }catch(ex){ err.textContent=ex.message; }
@@ -1601,9 +1738,249 @@ function attnList(users,kind,emptyMsg){
     '<div class="row" style="cursor:pointer" onclick="People.detail('+Number(u.id)+')"><div class="who grow">'+avatar(u)+
       '<div style="min-width:0"><div class="nm">'+esc(personName(u))+'</div>'+
       '<div class="row-s">'+esc(u.phone||u.email||u.username)+' · joined '+esc(timeAgo(u.created_at))+'</div></div></div>'+
-      '<button class="btn sm" onclick="event.stopPropagation();People.set('+Number(u.id)+',\'is_verified\',true,this)">Verify</button></div>'
+      '<button class="btn sm" onclick="event.stopPropagation();Verify.review('+Number(u.id)+')">Review</button></div>'
   ).join("")+'</div>';
 }
+
+/* ============================================================
+   Verification review: who is behind each account
+============================================================ */
+// Private photos need the admin's token, so they're fetched and shown as blob URLs.
+const Secure = {
+  cache:{},
+  async blob(path){
+    if(Secure.cache[path]) return Secure.cache[path];
+    const go = ()=>fetch(API.url(path.replace(/^\/api/,"")),{headers:{Authorization:"Bearer "+State.access}});
+    let res = await go();
+    if(res.status===401 && await Auth.tryRefresh()) res = await go();
+    if(!res.ok) throw new Error("Could not load photo");
+    const b = await res.blob();
+    const out = {url:URL.createObjectURL(b), pdf:b.type==="application/pdf"};
+    Secure.cache[path]=out; return out;
+  },
+  // Fill every <img data-secure> / .ph[data-secure] inside el.
+  hydrate(el){
+    (el||document).querySelectorAll("[data-secure]").forEach(async node=>{
+      const path=node.getAttribute("data-secure"); node.removeAttribute("data-secure");
+      try{
+        const f=await Secure.blob(path);
+        if(f.pdf){ node.classList.add("pdf"); node.innerHTML='<span>PDF</span>'; }
+        else{ const img=new Image(); img.alt=""; img.src=f.url; node.innerHTML=""; node.appendChild(img); }
+        node.dataset.open=f.url; node.dataset.pdf=f.pdf?"1":"";
+      }catch(_){ node.classList.add("broken"); node.innerHTML='<span>Couldn\'t load</span>'; }
+    });
+  },
+  clear(){ Object.values(Secure.cache).forEach(f=>URL.revokeObjectURL(f.url)); Secure.cache={}; },
+};
+
+const VSTATUS = {
+  pending:["amber","Waiting for review"], approved:["green","Approved"],
+  rejected:["red","Needs changes"], not_submitted:["grey","Not sent yet"],
+};
+function vpill(s){ const [c,l]=VSTATUS[s]||["grey",titleCase(s)];
+  return '<span class="pill '+c+'"><span class="pd"></span>'+esc(l)+'</span>'; }
+
+const FACE_ORDER = [["face_front","Straight"],["face_left","Turned left"],["face_right","Turned right"],["face_up","Chin up"],["face_down","Chin down"]];
+const REJECT_REASONS = [
+  "Face photos are blurry or too dark. Please take them again in good light.",
+  "Your face doesn't match the photo on your ID.",
+  "ID photo is unclear. Take it flat, in good light, with all four corners showing.",
+  "Licence has expired or is unclear.",
+  "Truck photos don't show the number plate clearly.",
+  "Next of kin details are incomplete.",
+];
+
+const Verify = {
+  state:{ status:"pending", role:"", search:"" },
+  _t:null, rec:null,
+
+  async open(){
+    State.view="verify"; UI.setActive("verify");
+    UI.page("Verification","Check each person's face, documents and trucks before they can work on innTruck.");
+    const st=Verify.state;
+    const tabs=[["pending","Waiting"],["rejected","Needs changes"],["approved","Approved"],["not_submitted","Not sent"],["all","All"]];
+    const roles=[["","Everyone"],["driver","Drivers"],["shipper","Shippers"]];
+    UI.content(
+      '<div class="toolbar">'+
+        '<div class="search"><span class="ic">⌕</span><input placeholder="Search name, phone, ID number…" value="'+esc(st.search)+'" oninput="Verify.onSearch(this.value)"></div>'+
+        '<div class="seg" id="vq-tabs">'+tabs.map(([k,l])=>'<button class="'+(st.status===k?"on":"")+'" onclick="Verify.set(\'status\',\''+k+'\')">'+l+'<span class="segc" id="vqc-'+k+'"></span></button>').join("")+'</div>'+
+        '<div class="seg">'+roles.map(([k,l])=>'<button class="'+(st.role===k?"on":"")+'" onclick="Verify.set(\'role\',\''+k+'\')">'+l+'</button>').join("")+'</div>'+
+      '</div><div id="vq-body">'+UI.skeletons(3)+'</div>');
+    await Verify.load();
+  },
+  set(k,v){ Verify.state[k]=v; Verify.open(); },
+  onSearch(v){ clearTimeout(Verify._t); Verify._t=setTimeout(()=>{ Verify.state.search=v.trim(); Verify.load(); },250); },
+
+  async load(){
+    const st=Verify.state, body=document.getElementById("vq-body"); if(!body) return;
+    let d;
+    try{
+      d=await API.get("/admin/verifications/?status="+st.status+(st.role?"&role="+st.role:"")+
+        (st.search?"&search="+encodeURIComponent(st.search):""));
+    }catch(ex){ body.innerHTML=Views.errorBox(ex); return; }
+    if(State.view!=="verify") return;
+    const c=d.counts||{};
+    [["pending",c.pending],["rejected",c.rejected],["approved",c.approved]].forEach(([k,n])=>{
+      const el=document.getElementById("vqc-"+k); if(el) el.textContent=n?" "+n:""; });
+    UI.setCount("verify",c.pending||0);
+    const rows=d.results||[];
+    if(!rows.length){
+      body.innerHTML = st.status==="pending"
+        ? Views.emptyBox("✓","Nothing waiting","When someone sends their details from the app, they appear here for you to check.")
+        : Views.emptyBox("⌕","No one here","Nothing matches this filter.");
+      return;
+    }
+    body.innerHTML='<div class="vq">'+rows.map(r=>
+      '<button class="vq-card" onclick="Verify.review('+Number(r.user_id)+')">'+
+        '<div class="vq-face"'+(r.face_url?' data-secure="'+esc(r.face_url)+'"':'')+'><span>'+esc(initials(r.full_name||r.username))+'</span></div>'+
+        '<div class="vq-txt"><div class="nm">'+esc(r.full_name||r.username)+'</div>'+
+          '<div class="row-s">'+esc(titleCase(r.role==="fleet_owner"?"fleet owner":r.role))+' · '+esc(r.phone||"@"+r.username)+'</div>'+
+          '<div class="row-s">'+(r.submitted_at?"Sent "+esc(timeAgo(r.submitted_at)):"Not sent yet")+'</div></div>'+
+        '<div class="vq-st">'+vpill(r.status)+'</div>'+
+      '</button>').join("")+'</div>';
+    Secure.hydrate(body);
+  },
+
+  async review(userId){
+    let r;
+    try{ r=await API.get("/admin/verifications/"+userId+"/"); }catch(ex){ return toast(ex.message,"bad"); }
+    Verify.rec=r;
+    const d=r.details||{}, has=k=>r.photos&&r.photos[k];
+    const ph=(path,label,big)=>path
+      ? '<figure class="vph'+(big?" big":"")+'"><div class="ph" data-secure="'+esc(path)+'" onclick="Verify.view(this,\''+esc(label).replace(/'/g,"&#39;")+'\')"><span>…</span></div><figcaption>'+esc(label)+'</figcaption></figure>'
+      : '<figure class="vph'+(big?" big":"")+'"><div class="ph none"><span>Missing</span></div><figcaption>'+esc(label)+'</figcaption></figure>';
+    const kindLabel=k=>((r.photo_kinds||[]).find(x=>x.kind===k)||{}).label||titleCase(k);
+    const f=(l,v)=>tm(l,v==null||v===""?"—":v);
+
+    const faces='<div class="vfaces">'+FACE_ORDER.map(([k,l])=>ph(has(k)&&r.photos[k].url,l,k==="face_front")).join("")+'</div>';
+    const idKinds=["id_front","id_back","license_front","license_back","company_certificate","proof_of_address","police_clearance"]
+      .filter(k=>has(k)||(r.photo_kinds||[]).some(x=>x.kind===k&&x.required));
+    const docs='<div class="vdocs">'+idKinds.map(k=>ph(has(k)&&r.photos[k].url,kindLabel(k))).join("")+'</div>';
+
+    let personal=f("Full name",[d.first_name,d.last_name].filter(Boolean).join(" "))+f("Phone",d.phone)+f("Email",r.email)+
+      f("Date of birth",d.date_of_birth?fmtDate(d.date_of_birth)+" ("+age(d.date_of_birth)+")":"")+f("Gender",d.gender)+
+      f("National ID number",d.national_id_number)+f("Home address",d.home_address)+f("City",d.city)+f("Country",d.country);
+    let licence="";
+    if(r.needs_vehicle) licence=f("Licence number",d.license_number)+f("Class",d.license_class)+
+      f("Expires",d.license_expiry?fmtDate(d.license_expiry)+(new Date(d.license_expiry)<new Date()?" — EXPIRED":""):"")+f("Years driving",d.years_driving);
+    const kin=f("Name",d.next_of_kin_name)+f("Relationship",d.next_of_kin_relationship)+f("Phone",d.next_of_kin_phone)+f("Address",d.next_of_kin_address);
+    const company=(d.company_name||d.company_reg_number)?f("Company",d.company_name)+f("Registration number",d.company_reg_number)+f("Company address",d.company_address):"";
+
+    const vkinds=r.vehicle_photo_kinds||[];
+    const trucks=r.needs_vehicle?(r.vehicles.length?r.vehicles.map(v=>
+      '<div class="vtruck"><div class="vtruck-h"><b class="mono">'+esc(v.plate_number)+'</b><span>'+esc(truckLabel(v.truck_type))+' · '+esc(v.capacity_tonnes)+' t'+
+        (v.make_model?' · '+esc(v.make_model):'')+(v.year?' · '+esc(v.year):'')+'</span></div>'+
+      '<div class="vdocs">'+vkinds.filter(k=>k.required||v.photos[k.kind]).map(k=>ph(v.photos[k.kind]&&v.photos[k.kind].url,k.label)).join("")+'</div></div>'
+    ).join(""):'<div class="hint">No trucks added yet.</div>'):"";
+
+    const checks=[
+      "The face in all five photos is the same person",
+      "The face matches the photo on the ID",
+      "Name, ID number and date of birth match the ID",
+    ];
+    if(r.needs_vehicle) checks.push("The licence is valid and the details match","The truck photos show the plate and the truck is in good condition");
+    checks.push("Next of kin details look real (call them if unsure)");
+
+    const missing=(r.missing||[]).length&&r.status!=="approved"
+      ? '<div class="vwarn"><b>Still missing:</b> '+r.missing.map(esc).join(" · ")+'</div>':"";
+    const reason=r.status==="rejected"&&r.rejection_reason?'<div class="vwarn red"><b>Sent back:</b> '+esc(r.rejection_reason)+'</div>':"";
+
+    Modal.open(
+      '<div class="m-head"><div class="who"><div class="vq-face lg"'+(has("face_front")?' data-secure="'+esc(r.photos.face_front.url)+'"':'')+'><span>'+esc(initials(r.full_name||r.username))+'</span></div>'+
+        '<div><h3>'+esc(r.full_name||r.username)+'</h3><div class="row-s" style="margin-top:2px">@'+esc(r.username)+' · '+esc(titleCase(r.role))+
+        (r.submitted_at?' · sent '+esc(fmtTime(r.submitted_at)):"")+'</div><div style="margin-top:6px">'+vpill(r.status)+
+        (r.reviewed_by?' <span class="row-s">by '+esc(r.reviewed_by)+' '+esc(timeAgo(r.reviewed_at))+'</span>':'')+'</div></div></div>'+
+        '<button class="x" onclick="Modal.close()">×</button></div>'+
+      '<div class="m-body">'+missing+reason+
+        '<div class="form-sec">Face scan</div>'+faces+
+        '<div class="form-sec">Identity documents</div>'+docs+
+        '<div class="form-sec">Personal details</div><div class="detail">'+personal+'</div>'+
+        (licence?'<div class="form-sec">Driving licence</div><div class="detail">'+licence+'</div>':'')+
+        '<div class="form-sec">Next of kin</div><div class="detail">'+kin+'</div>'+
+        (company?'<div class="form-sec">Business</div><div class="detail">'+company+'</div>':'')+
+        (r.needs_vehicle?'<div class="form-sec">Trucks and their condition</div>'+trucks:'')+
+        '<div class="form-sec">Your checks</div><div class="vchecks">'+checks.map((c,i)=>
+          '<label class="check"><input type="checkbox" class="vchk" onchange="Verify.checks()"> '+esc(c)+'</label>').join("")+'</div>'+
+        '<div class="field"><label>Private notes <span style="color:var(--faint)">(only admins see these)</span></label>'+
+          '<textarea id="v-notes" rows="2" placeholder="e.g. Called next of kin on 12 Dec, confirmed." onchange="Verify.notes('+r.user_id+',this.value)">'+esc(r.admin_notes||"")+'</textarea></div>'+
+      '</div>'+
+      '<div class="m-foot vfoot">'+
+        '<button class="btn ghost" onclick="Messaging.startWith('+r.user_id+')">✉ Message</button>'+
+        '<span style="flex:1"></span>'+
+        '<button class="btn danger" onclick="Verify.rejectForm()">'+(r.status==="approved"?"Take back approval":"Send back")+'</button>'+
+        '<button class="btn" id="v-approve" disabled onclick="Verify.approve(this)">'+(r.status==="approved"?"Approved ✓":"✓ Approve")+'</button>'+
+      '</div>');
+    document.getElementById("modal").classList.add("xwide");
+    Secure.hydrate(document.getElementById("modal"));
+    Verify.checks();
+  },
+
+  checks(){
+    const all=[...document.querySelectorAll(".vchk")], btn=document.getElementById("v-approve"); if(!btn) return;
+    const r=Verify.rec||{};
+    const ok=all.every(c=>c.checked)&&!(r.missing||[]).length&&r.status!=="approved";
+    btn.disabled=!ok;
+    btn.title=r.status==="approved"?"Already approved":(r.missing||[]).length?"Some things are still missing":"Tick every check first";
+  },
+
+  view(node,label){
+    if(!node.dataset.open) return;
+    if(node.dataset.pdf){ window.open(node.dataset.open,"_blank","noopener"); return; }
+    const lb=document.createElement("div"); lb.className="lightbox";
+    lb.innerHTML='<img src="'+node.dataset.open+'" alt=""><div class="lb-cap"></div><button class="x">×</button>';
+    lb.querySelector(".lb-cap").textContent=label+" · click the photo to zoom";
+    let zoom=false; const img=lb.querySelector("img");
+    img.onclick=e=>{ e.stopPropagation(); zoom=!zoom; img.classList.toggle("zoom",zoom); };
+    lb.onclick=()=>lb.remove();
+    document.body.appendChild(lb);
+  },
+
+  async notes(id,v){ try{ await API.patch("/admin/verifications/"+id+"/",{admin_notes:v}); toast("Notes saved.","ok"); }catch(ex){ toast(ex.message,"bad"); } },
+
+  async approve(btn){
+    const r=Verify.rec; if(!r) return;
+    if(!confirm("Approve "+(r.full_name||r.username)+"? They will be able to "+(r.needs_vehicle?"see loads and send offers":"post loads")+" right away.")) return;
+    btn.disabled=true;
+    try{
+      await API.post("/admin/verifications/"+r.user_id+"/approve/",{});
+      toast((r.full_name||r.username)+" is verified.","ok");
+      Modal.close(); Verify.after();
+    }catch(ex){ toast(ex.message,"bad"); btn.disabled=false; }
+  },
+
+  rejectForm(){
+    const foot=document.querySelector(".vfoot"); if(!foot) return;
+    foot.outerHTML='<div class="m-foot vreject"><div style="width:100%">'+
+      '<div class="field"><label>What should they fix? They will see this message on their phone.</label>'+
+      '<div class="chips">'+REJECT_REASONS.map((t,i)=>'<button class="chip" type="button" onclick="Verify.addReason('+i+')">'+esc(t.split(".")[0])+'</button>').join("")+'</div>'+
+      '<textarea id="v-reason" rows="3" placeholder="Explain clearly what to redo."></textarea></div>'+
+      '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="Verify.review('+Verify.rec.user_id+')">Cancel</button>'+
+      '<button class="btn danger" onclick="Verify.reject(this)">Send back to '+esc((Verify.rec.details||{}).first_name||Verify.rec.username)+'</button></div></div></div>';
+    document.getElementById("v-reason").focus();
+  },
+  addReason(i){ const t=document.getElementById("v-reason"); t.value=(t.value?t.value.trim()+" ":"")+REJECT_REASONS[i]; t.focus(); },
+  async reject(btn){
+    const reason=(document.getElementById("v-reason").value||"").trim();
+    if(!reason) return toast("Write what they need to fix.","bad");
+    btn.disabled=true;
+    try{
+      await API.post("/admin/verifications/"+Verify.rec.user_id+"/reject/",{reason});
+      toast("Sent back. They'll get a notification.","ok");
+      Modal.close(); Verify.after();
+    }catch(ex){ toast(ex.message,"bad"); btn.disabled=false; }
+  },
+  after(){
+    Verify.refreshCount();
+    if(State.view==="verify") Verify.load();
+    else if(State.view==="overview") Views.overview();
+    else if(PEOPLE[State.view]) People.load();
+  },
+  async refreshCount(){
+    try{ const d=await API.get("/admin/verifications/?status=pending&role="); UI.setCount("verify",(d.counts||{}).pending||0); }catch(_){}
+  },
+};
+function age(dob){ const b=new Date(dob); if(isNaN(b)) return ""; const n=new Date();
+  let a=n.getFullYear()-b.getFullYear(); if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate())) a--; return a+" years"; }
 
 const People = {
   cache:{},
@@ -1661,7 +2038,7 @@ const People = {
       const acts = (st.kind!=="admins"
           ? (u.is_verified
               ? '<button class="btn ghost tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_verified\',false,this)">Unverify</button>'
-              : '<button class="btn tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_verified\',true,this)">Verify</button>')
+              : '<button class="btn tiny" onclick="event.stopPropagation();Verify.review('+u.id+')">Review</button>')
           : '')+
         (me?'':(u.is_active===false
           ? '<button class="btn ghost tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_active\',true,this)">Reactivate</button>'
@@ -1726,7 +2103,7 @@ const People = {
     const acts =
       (kind!=="admins" ? (u.is_verified
         ? '<button class="btn ghost" onclick="People.set('+u.id+',\'is_verified\',false,this)">Unverify</button>'
-        : '<button class="btn" onclick="People.set('+u.id+',\'is_verified\',true,this)">✓ Verify '+PEOPLE[kind].one+'</button>') : '')+
+        : '<button class="btn" onclick="Verify.review('+u.id+')">Review documents</button>') : '')+
       (me?'':(u.is_active===false
         ? '<button class="btn ghost" onclick="People.set('+u.id+',\'is_active\',true,this)">Reactivate</button>'
         : '<button class="btn danger" onclick="People.set('+u.id+',\'is_active\',false,this)">Suspend</button>'))+
@@ -1977,7 +2354,7 @@ const Messaging = {
     },5000);
   },
   emptyPane(){
-    return '<div class="wa-empty"><div class="wa-empty-ic">💬</div><h3>TruckRequest Messages</h3>'+
+    return '<div class="wa-empty"><div class="wa-empty-ic">💬</div><h3>innTruck Messages</h3>'+
       '<p>Pick a chat on the left, or start a new one to message any driver or shipper. '+
       'Your messages arrive on their phone marked <b>Important</b>.</p>'+
       '<button class="btn" onclick="Messaging.pick()">Start a new chat</button></div>';

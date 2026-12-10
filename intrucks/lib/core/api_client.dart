@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'config.dart';
@@ -56,6 +57,13 @@ class ApiClient {
             '/auth/refresh/',
           ].any((p) => path.contains(p));
 
+          final body = e.response?.data;
+          if (e.response?.statusCode == 403 &&
+              body is Map &&
+              body['code'] == 'verification_required') {
+            // Not verified yet: the app offers to open "Verify my account".
+            verificationRequired.value++;
+          }
           if (e.response?.statusCode == 401 && !isPublicAuth) {
             final refreshed = await _refresh();
             if (refreshed) {
@@ -72,6 +80,10 @@ class ApiClient {
   }
 
   static final ApiClient instance = ApiClient._();
+
+  /// Bumped each time the server refuses something because the account
+  /// isn't verified yet.
+  static final ValueNotifier<int> verificationRequired = ValueNotifier(0);
   late final Dio _dio;
   Dio get dio => _dio;
   String get baseUrl => _dio.options.baseUrl;

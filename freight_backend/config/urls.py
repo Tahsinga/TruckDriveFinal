@@ -41,6 +41,7 @@ urlpatterns = [
     path("", home, name="home"),
     path("api/admin/live/", AdminLiveView.as_view(), name="admin-live"),
     path("api/admin/trips/", AdminTripSearchView.as_view(), name="admin-trips"),
+    path("api/", include("verification.urls")),
     path("api/admin/", include(admin_router.urls)),
     path("admin/", admin.site.urls),
     path("track/", public_track_page, name="public-track-page-empty"),
