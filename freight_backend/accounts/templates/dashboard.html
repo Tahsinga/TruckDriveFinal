@@ -1015,8 +1015,17 @@ function tripRow(t){
     '</div>';
 }
 /* ---------------- Vehicles ---------------- */
-const TRUCK_TYPES = [["flatbed","Flatbed"],["tipper","Tipper"],["box","Box / Closed body"],["tanker","Tanker"],
-  ["refrigerated","Refrigerated"],["lowbed","Lowbed"],["curtain","Curtain-sider"]];
+const TRUCK_TYPES = [
+  ["flatbed","Flatbed"],["dropside","Drop-side"],["box","Box / Closed body"],["curtain","Curtain-sider"],
+  ["refrigerated","Refrigerated"],["furniture_van","Furniture / Removals truck"],["bakkie","Bakkie / Pickup"],["panel_van","Panel van"],
+  ["light_truck","Light truck (2 to 5 t)"],["triaxle","Tri-axle trailer"],["superlink","Superlink / Interlink"],["skeletal","Container carrier (skeletal)"],
+  ["side_loader","Container side loader"],["horse_only","Horse only (no trailer)"],["tipper","Tipper"],["side_tipper","Side tipper"],
+  ["bottom_dumper","Bottom dumper"],["grain_trailer","Grain trailer"],["walking_floor","Walking floor"],["cement_bulker","Cement / Powder bulker"],
+  ["tanker","Tanker"],["fuel_tanker","Fuel tanker"],["gas_tanker","Gas tanker"],["water_tanker","Water bowser"],
+  ["milk_tanker","Milk / Food tanker"],["chemical_tanker","Chemical tanker"],["bitumen_tanker","Bitumen tanker"],["lowbed","Lowbed"],
+  ["step_deck","Step-deck"],["extendable","Extendable trailer"],["crane_truck","Crane truck"],["livestock","Livestock / Cattle truck"],
+  ["car_carrier","Car carrier"],["logging","Logging / Timber truck"],["concrete_mixer","Concrete mixer"],["tow_truck","Tow / Recovery truck"],
+  ["waste_truck","Waste / Skip truck"]];
 const truckLabel = t => (TRUCK_TYPES.find(([k])=>k===t)||[t,titleCase(t||"Truck")])[1];
 
 const Vehicles = {

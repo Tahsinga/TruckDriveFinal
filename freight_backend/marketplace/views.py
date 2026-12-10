@@ -55,6 +55,11 @@ class PresenceUpdateView(APIView):
         lat = request.data.get("lat")
         lng = request.data.get("lng")
         is_online = bool(request.data.get("is_online", True))
+        # Which way the phone (truck) faces, degrees from north, if known.
+        try:
+            heading = float(request.data.get("heading")) % 360
+        except (TypeError, ValueError):
+            heading = None
 
         try:
             lat = float(lat)
@@ -77,6 +82,7 @@ class PresenceUpdateView(APIView):
             "lat": lat,
             "lng": lng,
             "is_online": is_online,
+            "heading": heading,
             "username": request.user.username,
             "rating_avg": float(getattr(request.user, "rating_avg", 0) or 0),
             "rating_count": int(getattr(request.user, "rating_count", 0) or 0),
@@ -87,8 +93,9 @@ class PresenceUpdateView(APIView):
 
 
 # A driver whose app hasn't sent a location for this long is treated as
-# gone (app closed without going offline). Online apps send every ~10 s.
-PRESENCE_TTL = timedelta(minutes=2)
+# gone (app closed or killed without going offline), so their truck leaves
+# shippers' maps quickly. Online apps send every ~20 s.
+PRESENCE_TTL = timedelta(seconds=45)
 
 
 def live_driver_presence(row):
@@ -150,6 +157,7 @@ class PresenceNearbyView(APIView):
                         "rating_count": row.get("rating_count", 0),
                         "distance_km": round(dist, 2),
                         "is_online": row["is_online"],
+                        "heading": row.get("heading"),
                     })
 
             return Response({"type": "drivers", "results": results})
@@ -546,8 +554,8 @@ class BidViewSet(viewsets.ModelViewSet):
         # Notify driver about accepted bid
         send_user_notification(
             user=bid.driver,
-            title="Bid Accepted!",
-            message=f"Your bid on '{load.title}' has been accepted. A trip has been created.",
+            title="You got the job!",
+            message=f"Your offer on '{load.title}' was accepted. Open innTruck to confirm you're coming.",
             notification_type=Notification.NotificationType.BID_ACCEPTED,
             data={
                 "trip_id": trip.id,
@@ -605,6 +613,71 @@ class TripViewSet(viewsets.ReadOnlyModelViewSet):
         return Trip.objects.filter(
             Q(driver=user) | Q(load__shipper=user)
         ).distinct()
+
+    @action(detail=True, methods=["post"], permission_classes=[IsDriver])
+    def confirm(self, request, pk=None):
+        """The driver answers "Yes, I'm coming" after their offer was accepted."""
+        trip = self.get_object()
+        if trip.driver != request.user:
+            return Response({"detail": "Not your trip."},
+                            status=status.HTTP_403_FORBIDDEN)
+        if trip.status != Trip.Status.ASSIGNED:
+            return Response({"detail": "This trip is no longer waiting for you."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        name = request.user.get_full_name() or request.user.username
+        send_user_notification(
+            user=trip.load.shipper,
+            title="Driver confirmed",
+            message=f"{name} confirmed and is coming to collect '{trip.load.title}'.",
+            notification_type=Notification.NotificationType.SYSTEM,
+            data={"trip_id": trip.id, "load_id": trip.load.id,
+                  "status": trip.status, "load_title": trip.load.title},
+        )
+        return Response(self.get_serializer(trip).data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsDriver])
+    @transaction.atomic
+    def decline(self, request, pk=None):
+        """The driver answers "No, I can't come" after their offer was accepted.
+
+        The trip is called off and the load goes back to the shipper, open
+        again with the other offers back on the table, so they can pick
+        someone else.
+        """
+        trip = self.get_object()
+        if trip.driver != request.user:
+            return Response({"detail": "Not your trip."},
+                            status=status.HTTP_403_FORBIDDEN)
+        if trip.status != Trip.Status.ASSIGNED:
+            return Response({"detail": "This trip can no longer be declined."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        load = trip.load
+        bid_id = trip.bid_id
+        trip.status = Trip.Status.CANCELLED
+        answer = self.get_serializer(trip).data
+        # The trip never started: remove it (and its escrow record) so the
+        # shipper can accept another offer (a load has at most one trip).
+        trip.delete()
+        Bid.objects.filter(pk=bid_id).update(status=Bid.Status.WITHDRAWN)
+        # Offers turned down when this one was accepted come back.
+        load.bids.exclude(pk=bid_id).filter(
+            status=Bid.Status.REJECTED
+        ).update(status=Bid.Status.PENDING)
+        load.status = Load.Status.OPEN
+        load.is_searching = True
+        load.save(update_fields=["status", "is_searching"])
+
+        name = request.user.get_full_name() or request.user.username
+        send_user_notification(
+            user=load.shipper,
+            title="Driver can't come",
+            message=(f"{name} can no longer take '{load.title}'. "
+                     "Your load is open again: choose another offer."),
+            notification_type=Notification.NotificationType.SYSTEM,
+            data={"load_id": load.id, "load_title": load.title},
+        )
+        return Response(answer)
 
     @action(detail=True, methods=["post"], permission_classes=[IsDriver])
     def update_status(self, request, pk=None):

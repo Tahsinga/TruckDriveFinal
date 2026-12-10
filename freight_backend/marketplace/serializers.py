@@ -311,7 +311,7 @@ class PublicTripTrackingSerializer(serializers.ModelSerializer):
         if not vehicle:
             return None
         return {
-            "truck_type": vehicle.truck_type,
+            "truck_type": vehicle.get_truck_type_display(),
             "plate_number": vehicle.plate_number,
         }
 
