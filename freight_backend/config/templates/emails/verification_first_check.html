@@ -1,0 +1,16 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Your documents{% endblock %}
+{% block content %}
+{% if items %}
+<h2 style="margin-top:0; color:#2b720c;">Please check a few things, {{ user_name }}</h2>
+<p>Our automatic check looked at what you sent and found this:</p>
+<ul>{% for item in items %}<li style="margin-bottom:8px;">{{ item }}</li>{% endfor %}</ul>
+<p>Open the innTruck app and tap <b>Fix and send again</b>.</p>
+<p>If you are sure everything is right, you don't need to do anything. Someone on our team will look at it.</p>
+{% else %}
+<h2 style="margin-top:0; color:#2b720c;">So far so good, {{ user_name }}</h2>
+<p>Our automatic check found no problems with your documents.</p>
+<p>Someone on our team will now confirm that it is really you. We will email you as soon as you are approved.</p>
+{% endif %}
+<p>The innTruck Team</p>
+{% endblock %}

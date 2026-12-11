@@ -371,6 +371,7 @@ class BasicState extends State<Basic> {
 
   /// Messages written while offline go out once we're connected again.
   void _resendPending() {
+    if (!mounted || _isDisposed) return; // left the screen while connecting
     final roomId = _activeRoomId;
     final user = context.read<AuthProvider>().user;
     if (roomId == null || user == null || !_connected || _channel == null) {
@@ -1658,15 +1659,14 @@ class _Bubble extends StatelessWidget {
                         color: Colors.white54,
                       ),
                       const SizedBox(width: 6),
-                      Text(
+                      Flexible(child: Text(
                         text,
                         style: const TextStyle(
                           color: Colors.white60,
                           fontSize: 14,
                           fontStyle: FontStyle.italic,
                           height: 1.3,
-                        ),
-                      ),
+                        ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                     ],
                   )
                 else

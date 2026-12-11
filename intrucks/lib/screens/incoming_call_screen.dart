@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../core/ringer.dart';
 import '../providers/call_signal_provider.dart';
 import '../widgets/call_widgets.dart';
+import '../widgets/centered_scroll.dart';
 import '../widgets/initials_avatar.dart';
 
 /// Full-screen incoming call, in the same style as the call screen.
@@ -77,7 +78,11 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                     Text('Incoming voice call', style: TextStyle(color: Colors.white54, fontSize: 13)),
                   ],
                 ),
-                const Spacer(flex: 2),
+                Expanded(
+                  child: CenteredScroll(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                 CallPulse(active: true, child: InitialsAvatar(name: name, size: 120)),
                 const SizedBox(height: 26),
                 Padding(
@@ -85,12 +90,17 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                   child: Text(
                     name,
                     textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(height: 10),
                 const Text('is calling you…', style: TextStyle(color: Colors.white70, fontSize: 16)),
-                const Spacer(flex: 3),
+                      ],
+                    ),
+                  ),
+                ),
                 // Decline and Answer side by side, on one line.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),

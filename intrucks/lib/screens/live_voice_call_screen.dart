@@ -13,6 +13,7 @@ import '../core/api_client.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/call_widgets.dart';
+import '../widgets/centered_scroll.dart';
 import '../widgets/initials_avatar.dart';
 
 
@@ -490,7 +491,11 @@ class _LiveVoiceCallScreenState extends State<LiveVoiceCallScreen> {
                     ),
                   ],
                 ),
-                const Spacer(flex: 2),
+                Expanded(
+                  child: CenteredScroll(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                 CallPulse(
                   active: _phase == _Phase.ringing || _phase == _Phase.connecting,
                   child: InitialsAvatar(name: widget.targetLabel, size: 120),
@@ -501,6 +506,8 @@ class _LiveVoiceCallScreenState extends State<LiveVoiceCallScreen> {
                   child: Text(
                     widget.targetLabel,
                     textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -517,7 +524,10 @@ class _LiveVoiceCallScreenState extends State<LiveVoiceCallScreen> {
                     ),
                   ),
                 ),
-                const Spacer(flex: 3),
+                      ],
+                    ),
+                  ),
+                ),
                 if (ended)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 40),

@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../providers/market_provider.dart';
 import '../../widgets/call_widgets.dart';
+import '../../widgets/centered_scroll.dart';
 import '../../widgets/map_truck.dart';
 import '../../widgets/offer_sheet.dart' show formatMoney;
 
@@ -197,7 +198,11 @@ class _JobConfirmScreenState extends State<JobConfirmScreen> {
                       label: Text(_silenced ? 'Silenced' : 'Silence'),
                     ),
                   ),
-                  const Spacer(),
+                  Expanded(
+                    child: CenteredScroll(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                   CallPulse(
                     active: !_silenced,
                     child: Container(
@@ -229,6 +234,8 @@ class _JobConfirmScreenState extends State<JobConfirmScreen> {
                         ? 'The shipper accepted your offer.'
                         : '$who accepted your offer.',
                     textAlign: TextAlign.center,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white70, fontSize: 15),
                   ),
                   const SizedBox(height: 22),
@@ -294,7 +301,11 @@ class _JobConfirmScreenState extends State<JobConfirmScreen> {
                       ],
                     ),
                   ),
-                  const Spacer(flex: 2),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
                     'Can you still come?',
                     style: TextStyle(

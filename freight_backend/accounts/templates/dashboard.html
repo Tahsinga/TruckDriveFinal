@@ -1974,9 +1974,20 @@ const Verify = {
     const err=error?'<div class="vwarn red" style="margin-top:12px">'+esc(error)+'</div>':"";
     const head='<div class="ai-head"><h3>✨ AI check</h3>'+(a&&!Verify._ai?'<span class="row-s">'+esc(timeAgo(a.checked_at))+'</span>':"")+'</div>';
     if(!r.ai_available&&!a){ el.innerHTML=head+'<div class="ai-fine">Not set up yet. Add a Gemini key on the server to turn it on.</div>'; return; }
+    if(!Verify._ai&&(r.ai_feedback||{}).state==="checking"){
+      el.innerHTML=head+'<div class="ai-busy" role="status"><span class="ai-spin"></span><span>The AI is checking these documents now.</span></div>';
+      const turn=Verify._turn;
+      setTimeout(async()=>{
+        const here=()=>turn===Verify._turn&&State.view==="verify-review"&&Verify.rec===r;
+        if(!here()) return;
+        try{ const n=await API.get("/admin/verifications/"+r.user_id+"/"); r.ai_check=n.ai_check; r.ai_feedback=n.ai_feedback; }catch(_){}
+        if(here()) Verify.paintAi();
+      },5000);
+      return;
+    }
     if(Verify._ai){ el.innerHTML=head+'<div class="ai-busy" role="status"><span class="ai-spin"></span><span>Looking at the photos. This can take up to a minute.</span></div>'; return; }
     if(!a){ el.innerHTML=head+'<div class="ai-fine" style="font-size:13.5px">Google Gemini compares the face with the ID and reads the documents for you.</div>'+err+run("Check with AI")+
-      '<div class="ai-fine">The photos are sent to Google when you click.</div>'; return; }
+      '<div class="ai-fine">The photos are sent to Google when you click. Shippers are checked automatically.</div>'; return; }
     const mark={pass:"✓",warn:"!",fail:"✕",unclear:"?"}, v=AI_VERDICT[a.overall]||AI_VERDICT.look;
     const item=(st,t,n)=>'<div class="ai-it"><span class="ai-ic '+st+'" role="img" aria-label="'+st+'">'+mark[st]+'</span><div><div class="t">'+esc(t)+'</div>'+(n?'<div class="n">'+n+'</div>':"")+'</div></div>';
     const rank={fail:0,warn:1,unclear:2,pass:3};

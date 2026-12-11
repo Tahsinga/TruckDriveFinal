@@ -120,6 +120,7 @@ def build_record(user, verification, include_admin=False):
         ) if needs_vehicle else [],
         "vehicles": vehicles,
         "missing": missing,
+        "ai_feedback": ai_check.feedback(user, verification),
         "can_submit": not missing and verification.status in (
             Verification.Status.NOT_SUBMITTED, Verification.Status.REJECTED),
     }

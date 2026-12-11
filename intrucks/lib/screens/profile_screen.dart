@@ -30,9 +30,13 @@ class ProfilePage extends StatelessWidget {
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: AppTheme.photoHeader('truck', radius: 12),
-                child: Center(
+                // Shrinks to fit the header instead of spilling out of it.
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       const SizedBox(height: 40),
                       CircleAvatar(

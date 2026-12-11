@@ -8,6 +8,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core import mail
+from django.core.cache import cache
 from django.test import override_settings
 from PIL import Image
 from rest_framework.test import APITestCase
@@ -49,6 +50,8 @@ class VerificationBase(APITestCase):
         shutil.rmtree(TMP, ignore_errors=True)
 
     def setUp(self):
+        cache.clear()  # the request limit counts across tests
+        self.addCleanup(cache.clear)
         self.driver = User.objects.create_user(username="drv", password="x12345", role="driver")
         self.shipper = User.objects.create_user(username="shp", password="x12345", role="shipper")
         self.admin = User.objects.create_user(username="adm", password="x12345", role="admin")
@@ -281,3 +284,79 @@ class AiCheckTests(VerificationBase):
         res, post = self.check(return_value=self.reply())
         self.assertEqual(res.status_code, 403)
         post.assert_not_called()
+
+
+@override_settings(PRIVATE_MEDIA_ROOT=TMP, GEMINI_API_KEY="k", GEMINI_MODELS=["a"])
+class AutoCheckTests(VerificationBase):
+    """Shippers are checked as soon as they submit; drivers are not."""
+
+    def reply(self, **read):
+        from verification import ai_check
+        data = {
+            "summary": "ok",
+            "checks": [{"key": k, "status": "pass", "note": "ok"} for k in ai_check.CHECKS],
+            "read": dict({"id_name": "Rudo Moyo", "id_number": "63-123456-A-12",
+                          "id_date_of_birth": "1990-04-02"}, **read),
+        }
+        return {"candidates": [{"content": {"parts": [{"text": json.dumps(data)}]}}]}
+
+    def submit(self, post):
+        class Inline:
+            def __init__(self, target, args=(), daemon=None):
+                self.start = lambda: target(*args)
+        with mock.patch("verification.ai_check._post", post), \
+                mock.patch("verification.ai_check.connection"), \
+                mock.patch("verification.ai_check.time.sleep"), \
+                mock.patch("verification.ai_check.threading", mock.Mock(Thread=Inline)), \
+                self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post("/api/verification/submit/")
+        self.assertEqual(res.status_code, 200, res.content)
+        return res
+
+    def fill_shipper(self):
+        User.objects.filter(pk=self.shipper.pk).update(email="shp@example.com")
+        self.shipper.refresh_from_db()
+        self.client.force_authenticate(self.shipper)
+        self.client.patch("/api/verification/", DETAILS, format="json")
+        for kind in rules.SHIPPER_PHOTOS:
+            self.client.post("/api/verification/photos/", {"kind": kind, "image": photo()})
+
+    def test_good_documents(self):
+        self.fill_shipper()
+        res = self.submit(mock.Mock(return_value=self.reply()))
+        self.assertEqual(res.data["ai_feedback"]["state"], "checking")
+        rec = self.client.get("/api/verification/").data
+        self.assertEqual(rec["ai_feedback"], {"state": "good", "items": []})
+        self.assertEqual(rec["status"], "pending")  # an admin still has to approve
+        self.assertFalse(User.objects.get(pk=self.shipper.pk).is_verified)
+        self.assertEqual(mail.outbox[-1].to, ["shp@example.com"])
+        self.assertIn("look good", mail.outbox[-1].subject)
+        self.assertEqual(self.client.post("/api/verification/fix/").status_code, 409)
+
+    def test_problem_can_be_fixed_and_sent_again(self):
+        self.fill_shipper()
+        self.submit(mock.Mock(return_value=self.reply(id_number="11-111111-B-11")))
+        rec = self.client.get("/api/verification/").data
+        self.assertEqual(rec["ai_feedback"]["state"], "issues")
+        self.assertIn("ID number", rec["ai_feedback"]["items"][0])
+        self.assertIn("ID number", mail.outbox[-1].body)
+        res = self.client.post("/api/verification/fix/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["status"], "rejected")
+        self.assertTrue(res.data["can_submit"])
+        self.submit(mock.Mock(return_value=self.reply()))
+        self.assertEqual(self.client.get("/api/verification/").data["ai_feedback"]["state"], "good")
+
+    def test_ai_down_changes_nothing(self):
+        self.fill_shipper()
+        post = mock.Mock(side_effect=OSError("down"))
+        self.submit(post)
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(self.client.get("/api/verification/").data["status"], "pending")
+
+    def test_drivers_are_not_checked(self):
+        self.fill_driver()
+        post = mock.Mock(return_value=self.reply())
+        res = self.submit(post)
+        post.assert_not_called()
+        self.assertIsNone(res.data["ai_feedback"])

@@ -8,6 +8,7 @@ urlpatterns = [
     path("verification/vehicles/<int:vehicle_id>/photos/", views.MyVehiclePhotoView.as_view(),
          name="my-vehicle-photo"),
     path("verification/submit/", views.SubmitVerificationView.as_view(), name="my-verification-submit"),
+    path("verification/fix/", views.FixVerificationView.as_view(), name="my-verification-fix"),
     path("verification/files/identity/<int:pk>/", views.IdentityFileView.as_view(),
          name="verification-file-identity"),
     path("verification/files/vehicle/<int:pk>/", views.VehicleFileView.as_view(),

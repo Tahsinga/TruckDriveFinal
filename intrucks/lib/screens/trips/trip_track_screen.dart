@@ -1016,7 +1016,12 @@ class _TripTrackScreenState extends State<TripTrackScreen> {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    RatingBadge(average: rating, count: other?.ratingCount ?? 0, size: 12),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: RatingBadge(average: rating, count: other?.ratingCount ?? 0, size: 12),
+                      ),
+                    ),
                     if (!_isDriver && vehicle != null) ...[
                       const Text('  ·  ', style: TextStyle(color: _muted, fontSize: 12)),
                       Flexible(

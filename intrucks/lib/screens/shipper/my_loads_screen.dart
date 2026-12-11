@@ -749,14 +749,13 @@ class _LoadCard extends StatelessWidget {
                             children: [
                               AppIcon(d.$1, size: 14, color: muted),
                               const SizedBox(width: 6),
-                              Text(
+                              Flexible(child: Text(
                                 d.$2,
                                 style: TextStyle(
                                   color: text,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                                ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             ],
                           ),
                         ),

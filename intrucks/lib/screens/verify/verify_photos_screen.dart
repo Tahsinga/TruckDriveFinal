@@ -88,13 +88,8 @@ class _VerifyPhotosScreenState extends State<VerifyPhotosScreen> {
   }
 
   Widget _grid(List<PhotoKind> kinds, VerificationRecord r) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 14,
-      crossAxisSpacing: 12,
-      childAspectRatio: 0.98,
+    return PhotoGrid(
+      columns: 2,
       children: [
         for (final k in kinds)
           PhotoTile(
@@ -175,13 +170,8 @@ class _VerifyTrucksScreenState extends State<VerifyTrucksScreen> {
                   t.plate,
                   subtitle: [truckTypeLabel(t.truckType), if (t.makeModel.isNotEmpty) t.makeModel].join(' · '),
                 ),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.98,
+                PhotoGrid(
+                  columns: 2,
                   children: [
                     for (final k in r.vehiclePhotoKinds)
                       PhotoTile(

@@ -183,8 +183,31 @@ class SubmitVerificationView(APIView):
         verification.status = Verification.Status.PENDING
         verification.submitted_at = timezone.now()
         verification.rejection_reason = ""
+        check_now = ai_check.auto_applies(user)
+        verification.ai_started_at = timezone.now() if check_now else None
         verification.save()
         emails.send_verification_received(user)
+        if check_now:
+            transaction.on_commit(lambda: ai_check.start_auto(user.pk))
+        return Response(build_record(user, verification))
+
+
+class FixVerificationView(APIView):
+    """POST: the first check found something, so let the shipper take their
+    details back, fix them and send again instead of waiting for the admin."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        verification = _record_for(user)
+        said = ai_check.feedback(user, verification)
+        if not said or said["state"] != "issues":
+            return Response({"detail": "There is nothing to fix right now."},
+                            status=status.HTTP_409_CONFLICT)
+        # Only if still waiting: an admin may have just approved it.
+        Verification.objects.filter(pk=verification.pk, status=Verification.Status.PENDING).update(
+            status=Verification.Status.REJECTED, rejection_reason="\n".join(said["items"]))
+        verification.refresh_from_db()
         return Response(build_record(user, verification))
 
 

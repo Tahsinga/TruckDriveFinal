@@ -2036,14 +2036,13 @@ class _ActiveLoadBrief extends StatelessWidget {
                                   children: [
                                     AppIcon(d.$1, size: 14, color: secondary),
                                     const SizedBox(width: 6),
-                                    Text(
+                                    Flexible(child: Text(
                                       d.$2,
                                       style: TextStyle(
                                         color: primary,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                      ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                                   ],
                                 ),
                               ),
@@ -2242,7 +2241,7 @@ class _DriversSheet extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
+                                  Flexible(child: Text(
                                     n == 0
                                         ? 'Live · none right now'
                                         : 'Live · $n available '
@@ -2251,8 +2250,7 @@ class _DriversSheet extends StatelessWidget {
                                       fontFamily: 'Figtree',
                                       color: Colors.white60,
                                       fontSize: 12.5,
-                                    ),
-                                  ),
+                                    ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                                 ],
                               ),
                             ],
@@ -2506,7 +2504,7 @@ class _NearbyLoadsOverlay extends StatelessWidget {
                     color: _requestCoral,
                   ),
                   const SizedBox(width: 4),
-                  Text(
+                  Flexible(child: Text(
                     n == 1
                         ? 'New request near you'
                         : '$n new requests near you',
@@ -2514,8 +2512,7 @@ class _NearbyLoadsOverlay extends StatelessWidget {
                       color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                    ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   const SizedBox(width: 8),
                   Text(
                     collapsed ? 'Show' : 'Hide',
@@ -3610,13 +3607,12 @@ class _ActiveTripCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       _step,
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 12,
-                      ),
-                    ),
+                      ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ],
                 ),
                 const SizedBox(height: 10),

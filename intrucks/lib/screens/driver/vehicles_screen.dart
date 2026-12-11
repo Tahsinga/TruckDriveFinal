@@ -57,14 +57,13 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
+                  Flexible(child: Text(
                     '${market.vehicles.length} Active Vehicles',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.secondaryText(context),
-                    ),
-                  ),
+                    ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   TextButton.icon(
                     onPressed: () => market.fetchVehicles(),
                     icon: const Icon(Icons.refresh_rounded, size: 18),
@@ -209,25 +208,23 @@ class _VehicleCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Text(
+                            Flexible(child: Text(
                               v.plateNumber,
                               style: const TextStyle(
                                 color: AppTheme.lime,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.5,
-                              ),
-                            ),
+                              ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                             const SizedBox(width: 8),
                             Text('•', style: TextStyle(color: AppTheme.secondaryText(context))),
                             const SizedBox(width: 8),
-                            Text(
+                            Flexible(child: Text(
                               '${v.capacityTonnes}t · ${truckTypeLabel(v.truckType)}',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: AppTheme.secondaryText(context),
                                 fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                              ), maxLines: 1, overflow: TextOverflow.ellipsis)),
                           ],
                         ),
                       ],

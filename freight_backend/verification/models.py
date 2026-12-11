@@ -89,6 +89,8 @@ class Verification(models.Model):
     # Last AI first look at the photos (see ai_check.py)
     ai_check = models.JSONField(null=True, blank=True)
     ai_checked_at = models.DateTimeField(null=True, blank=True)
+    # When the automatic check (shippers) started for the last submission
+    ai_started_at = models.DateTimeField(null=True, blank=True)
 
     updated_at = models.DateTimeField(auto_now=True)
 

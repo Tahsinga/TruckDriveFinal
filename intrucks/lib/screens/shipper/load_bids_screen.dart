@@ -283,7 +283,7 @@ class _BidCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Text(
+                        Flexible(child: Text(
                           '@${d?.username}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -292,7 +292,7 @@ class _BidCard extends StatelessWidget {
                             fontSize: 13,
                             color: AppTheme.primaryText(context),
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 2),

@@ -282,6 +282,7 @@ class _FaceScanScreenState extends State<FaceScanScreen> with WidgetsBindingObse
                     ),
                     const SizedBox(height: 8),
                     const Text('Tap, then hold still. The photo is taken after 3 seconds.',
+                        textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white60, fontSize: 12.5)),
                   ],
                 )
@@ -511,13 +512,8 @@ class _Summary extends StatelessWidget {
           style: const TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 20),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.62,
+        PhotoGrid(
+          columns: 3,
           children: [
             for (var i = 0; i < _angles.length; i++)
               PhotoTile(

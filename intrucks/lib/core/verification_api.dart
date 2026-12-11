@@ -56,6 +56,11 @@ class VerificationRecord {
   final List<String> missing;
   final bool canSubmit;
 
+  /// The automatic first check of a shipper's documents: checking | good |
+  /// issues, or empty when there is none. [aiItems] says what to fix.
+  final String aiState;
+  final List<String> aiItems;
+
   const VerificationRecord({
     required this.status,
     required this.rejectionReason,
@@ -67,6 +72,8 @@ class VerificationRecord {
     required this.trucks,
     required this.missing,
     required this.canSubmit,
+    this.aiState = '',
+    this.aiItems = const [],
   });
 
   bool get isPending => status == 'pending';
@@ -84,6 +91,7 @@ class VerificationRecord {
   factory VerificationRecord.fromJson(Map j) {
     List<PhotoKind> kinds(dynamic v) =>
         v is List ? v.whereType<Map>().map(PhotoKind.fromJson).toList() : const [];
+    final ai = j['ai_feedback'];
     return VerificationRecord(
       status: '${j['status'] ?? 'not_submitted'}',
       rejectionReason: '${j['rejection_reason'] ?? ''}',
@@ -106,6 +114,10 @@ class VerificationRecord {
           .map((e) => '$e')
           .toList(),
       canSubmit: j['can_submit'] == true,
+      aiState: ai is Map ? '${ai['state'] ?? ''}' : '',
+      aiItems: ai is Map && ai['items'] is List
+          ? (ai['items'] as List).map((e) => '$e').toList()
+          : const [],
     );
   }
 }
@@ -160,6 +172,10 @@ class VerificationApi {
 
   Future<VerificationRecord> submit() async =>
       _keep((await _api.dio.post('/verification/submit/')).data);
+
+  /// Take my details back to fix what the first check found.
+  Future<VerificationRecord> fix() async =>
+      _keep((await _api.dio.post('/verification/fix/')).data);
 
   final Map<String, Uint8List> _bytes = {};
 

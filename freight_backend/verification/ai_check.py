@@ -1,7 +1,8 @@
 """A first look at someone's photos by Google Gemini, to speed up the admin.
 
-It only advises: nothing here approves or rejects anyone. Photos go to Google
-only when an admin asks for a check. Gemini gets the photos and nothing the
+It only advises: nothing here approves or rejects anyone. A shipper's photos are
+checked as soon as they're submitted, and the shipper is told what to fix. A
+driver's photos go to Google only when an admin asks for a check. Gemini gets the photos and nothing the
 person typed; it reports what it can read, and the comparing is done here.
 """
 import base64
@@ -9,15 +10,21 @@ import io
 import json
 import logging
 import re
+import threading
 import time
 import unicodedata
 import urllib.error
 import urllib.request
 
+from datetime import timedelta
+
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 
-from .models import IdentityPhoto as P, VehiclePhoto as V
+from .models import IdentityPhoto as P, VehiclePhoto as V, Verification
 
 log = logging.getLogger(__name__)
 
@@ -301,7 +308,10 @@ def run(user, verification):
         "seconds": round(time.monotonic() - started, 1),
     }
     verification.ai_checked_at = asked_at
-    verification.save(update_fields=["ai_check", "ai_checked_at"])
+    # A slow check must not replace the result of one that started later.
+    Verification.objects.filter(pk=verification.pk).filter(
+        Q(ai_checked_at__isnull=True) | Q(ai_checked_at__lte=asked_at)
+    ).update(ai_check=verification.ai_check, ai_checked_at=asked_at)
 
 
 def saved(user, verification):
@@ -315,3 +325,88 @@ def saved(user, verification):
     if verification.submitted_at:
         times.append(verification.submitted_at)
     return dict(verification.ai_check, checked_at=at, stale=any(t > at for t in times))
+
+
+# --- Straight after a shipper submits -------------------------------------------
+
+TRIES, RETRY_WAIT = 3, 20
+GIVE_UP_AFTER = timedelta(minutes=5)  # e.g. the server restarted halfway
+
+# What the shipper is told when a check isn't a clear pass. Our own words: the
+# AI's notes are for the admin.
+ADVICE = {
+    "face_same": "Your face photos don't all look like the same person. Take the face scan again, alone and in good light.",
+    "face_live": "Some of your face photos aren't clear. Take the face scan again in good light.",
+    "face_id": "We couldn't match your face to the photo on your ID. Take clear photos of both again.",
+    "id_clear": "The photos of your ID aren't clear. Take them again, flat and in good light, with all four corners showing.",
+    "Name on ID": "The name you typed doesn't look the same as on your ID. Check the spelling.",
+    "ID number": "The ID number you typed doesn't look the same as on your ID. Check every letter and number.",
+    "Date of birth": "The date of birth you typed doesn't look the same as on your ID.",
+}
+
+
+def auto_applies(user):
+    return user.role == get_user_model().Role.SHIPPER and available()
+
+
+def feedback(user, verification):
+    """What the shipper sees while waiting: None, or a state (checking / good /
+    issues) and the things to fix."""
+    if user.role != user.Role.SHIPPER or verification.status != Verification.Status.PENDING:
+        return None
+    sent, at, started = verification.submitted_at, verification.ai_checked_at, verification.ai_started_at
+    result = verification.ai_check
+    if result and at and sent and at >= sent:
+        bad = [c["key"] for c in result.get("checks", []) if c.get("status") != "pass"]
+        bad += [c["label"] for c in result.get("compared", []) if c.get("match") is False]
+        items = [ADVICE[k] for k in bad if k in ADVICE]
+        return {"state": "issues" if items else "good", "items": items}
+    if started and sent and started >= sent and timezone.now() - started < GIVE_UP_AFTER:
+        return {"state": "checking", "items": []}
+    return None
+
+
+def start_auto(user_id):
+    threading.Thread(target=_auto, args=(user_id,), daemon=True).start()
+
+
+def _auto(user_id):
+    try:
+        user = get_user_model().objects.select_related("verification").get(pk=user_id)
+        sent = user.verification.submitted_at
+        for attempt in range(TRIES):
+            if attempt:
+                time.sleep(RETRY_WAIT)
+            try:
+                run(user, user.verification)
+                break
+            except AiCheckError as exc:
+                log.warning("Automatic check for user %s: %s", user_id, exc)
+        else:
+            return  # the admin still checks by hand
+        # Only speak up if this is still the submission being waited on.
+        verification = Verification.objects.get(user_id=user_id)
+        said = feedback(user, verification)
+        if verification.submitted_at == sent and said and said["state"] != "checking":
+            _tell(user, said)
+    except Exception:
+        log.exception("Automatic check for user %s failed", user_id)
+    finally:
+        connection.close()
+
+
+def _tell(user, said):
+    from config import emails
+    from notifications.models import Notification
+    from notifications.utils import send_user_notification
+
+    good = said["state"] == "good"
+    emails.send_verification_first_check(user, said["items"])
+    send_user_notification(
+        user,
+        title="Your documents look good" if good else "Please check your documents",
+        message=("The first check found no problems. Our team will now confirm it's you."
+                 if good else " ".join(said["items"])[:300]),
+        notification_type=Notification.NotificationType.SYSTEM,
+        data={"type": "verification", "status": "checked"},
+    )

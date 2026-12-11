@@ -82,6 +82,12 @@ class FreightApp extends StatelessWidget {
         // The app is dark-mode only.
         theme: AppTheme.dark(AppTheme.lime),
         themeMode: ThemeMode.dark,
+        // Text follows the phone's size setting up to 1.3x, which every screen
+        // is tested to fit (test/overflow_test.dart).
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: child!,
+        ),
         routes: {
           '/login': (_) => const LoginScreen(),
           '/register': (_) => const RegisterScreen(),

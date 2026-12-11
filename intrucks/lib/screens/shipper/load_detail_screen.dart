@@ -649,12 +649,11 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
                   children: [
                     const Icon(Icons.star_rounded, size: 16, color: AppTheme.amber),
                     const SizedBox(width: 4),
-                    Text(
+                    Flexible(child: Text(
                       s.ratingCount > 0
                           ? '${rating.toStringAsFixed(1)} · ${s.ratingCount} reviews'
                           : 'No reviews yet',
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
+                      style: const TextStyle(color: _muted, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ],
                 ),
               ],
@@ -676,14 +675,13 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
             children: [
               AppIcon(icon, size: 18, color: _accent),
               const SizedBox(width: 8),
-              Text(
+              Flexible(child: Text(
                 title,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                ),
-              ),
+                ), maxLines: 1, overflow: TextOverflow.ellipsis)),
             ],
           ),
           const SizedBox(height: 14),

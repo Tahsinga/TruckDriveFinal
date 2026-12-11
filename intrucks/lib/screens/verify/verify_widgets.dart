@@ -24,6 +24,7 @@ class SecureImage extends StatelessWidget {
           return Image.memory(
             snap.data!,
             fit: fit,
+            cacheWidth: 700, // these are small tiles; full photos use a lot of memory
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => const _DocGlyph(),
           );
@@ -91,7 +92,8 @@ class PhotoTile extends StatelessWidget {
                 children: [
                   if (done) SecureImage(photo!.url),
                   if (!done)
-                    Center(
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -144,16 +146,40 @@ class PhotoTile extends StatelessWidget {
   }
 }
 
+/// Photo tiles in columns. Each tile takes the height it needs, so a long label
+/// or large text can't spill out the way it would in a fixed-height grid.
+class PhotoGrid extends StatelessWidget {
+  const PhotoGrid({super.key, required this.columns, required this.children});
+
+  final int columns;
+  final List<Widget> children;
+
+  static const _gap = 12.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final width = ((box.maxWidth - _gap * (columns - 1)) / columns).floorToDouble();
+      return Wrap(
+        spacing: _gap,
+        runSpacing: 14,
+        children: [for (final c in children) SizedBox(width: width, child: c)],
+      );
+    },
+  );
+}
+
 /// Ask: camera or gallery? Returns a path to a resized JPEG, or null.
 Future<String?> pickPhoto(BuildContext context, {required String title, String? tip}) async {
   final source = await showModalBottomSheet<ImageSource>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: AppTheme.surface(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
     builder: (ctx) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,

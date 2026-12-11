@@ -72,6 +72,15 @@ def send_verification_received(user):
     _send_verification(user, "We received your details", "verification_received")
 
 
+def send_verification_first_check(user, items):
+    """The automatic first check of a shipper's documents: what to fix, if anything."""
+    _send_verification(
+        user,
+        "Please check your innTruck documents" if items else "Your documents look good so far",
+        "verification_first_check", items=items,
+    )
+
+
 def send_verification_approved(user):
     _send_verification(user, "Your innTruck account is approved", "verification_approved")
 

@@ -36,8 +36,11 @@ class _VerifyHubScreenState extends State<VerifyHubScreen>
     _load();
     // While waiting, notice the admin's answer even if the live notification
     // is missed.
-    _poll = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (_api.record.value?.isPending ?? false) _load();
+    // Faster while the first check runs: its answer takes seconds.
+    _poll = Timer.periodic(const Duration(seconds: 5), (t) {
+      final r = _api.record.value;
+      if (r == null || !r.isPending) return;
+      if (r.aiState == 'checking' || t.tick % 6 == 0) _load();
     });
   }
 
@@ -96,6 +99,18 @@ class _VerifyHubScreenState extends State<VerifyHubScreen>
     }
   }
 
+  Future<void> _fix() async {
+    setState(() => _sending = true);
+    try {
+      await _api.fix();
+    } catch (e) {
+      if (mounted) showError(context, _api.errorOf(e, 'Could not open your details. Try again.'));
+      await _load();
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDriver = context.watch<AuthProvider>().user?.isDriver ?? false;
@@ -131,7 +146,9 @@ class _VerifyHubScreenState extends State<VerifyHubScreen>
                     ),
             );
           }
-          if (!r.editable) return _Waiting(record: r, onCheck: _load);
+          if (!r.editable) {
+            return _Waiting(record: r, onCheck: _load, onFix: _sending ? null : _fix);
+          }
           final steps = _steps(r, isDriver);
           final done = steps.where((s) => s.done).length;
           return RefreshIndicator(
@@ -154,7 +171,9 @@ class _VerifyHubScreenState extends State<VerifyHubScreen>
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Only innTruck staff can see your photos and documents. They are used to keep drivers and shippers safe.',
+                        isDriver
+                            ? 'Only innTruck staff can see your photos and documents. Google\'s AI may help us check them.'
+                            : 'Only innTruck staff can see your photos and documents. When you send them, Google\'s AI checks them first.',
                         style: TextStyle(fontSize: 12.5, color: AppTheme.secondaryText(context)),
                       ),
                     ),
@@ -392,10 +411,11 @@ class _StepTile extends StatelessWidget {
 
 /// Everything is sent: nothing to do but wait for an admin's answer.
 class _Waiting extends StatelessWidget {
-  const _Waiting({required this.record, required this.onCheck});
+  const _Waiting({required this.record, required this.onCheck, required this.onFix});
 
   final VerificationRecord record;
   final Future<void> Function() onCheck;
+  final VoidCallback? onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -465,6 +485,10 @@ class _Waiting extends StatelessWidget {
               ],
             ),
           ),
+          if (record.aiState.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _FirstCheck(record: record, onFix: onFix),
+          ],
           const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: onCheck,
@@ -472,6 +496,86 @@ class _Waiting extends StatelessWidget {
             label: const Text('Check now'),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the automatic first check of a shipper's documents found.
+class _FirstCheck extends StatelessWidget {
+  const _FirstCheck({required this.record, required this.onFix});
+
+  final VerificationRecord record;
+  final VoidCallback? onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final checking = record.aiState == 'checking';
+    final issues = record.aiState == 'issues';
+    final color = issues ? AppTheme.amber : AppTheme.lime;
+    final body = TextStyle(fontSize: 14, height: 1.4, color: AppTheme.secondaryText(context));
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (checking)
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: AppTheme.lime),
+                )
+              else
+                Icon(issues ? Icons.error_outline_rounded : Icons.verified_rounded, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  checking
+                      ? 'Checking your documents now'
+                      : issues
+                      ? 'Please check a few things'
+                      : 'Your documents look good',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryText(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (checking)
+            Text('This takes about a minute.', style: body)
+          else if (!issues)
+            Text("The first check found no problems. Our team will now confirm it's you.", style: body)
+          else ...[
+            for (final item in record.aiItems)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('•  $item', style: body),
+              ),
+            const SizedBox(height: 4),
+            FilledButton.icon(
+              onPressed: onFix,
+              icon: const Icon(Icons.edit_rounded),
+              label: const Text('Fix and send again'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              "Sure everything is right? You don't need to do anything. Our team will look at it.",
+              style: body,
+            ),
+          ],
         ],
       ),
     );
