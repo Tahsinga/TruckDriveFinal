@@ -40,6 +40,13 @@ class RegisterSerializer(serializers.ModelSerializer):
     # Public self-registration may only create marketplace accounts. Admin
     # accounts are created by an existing admin from the web console
     # (AdminUserViewSet) or with `manage.py createsuperuser`.
+    def to_internal_value(self, data):
+        # Some app versions send fields they don't ask for as null; treat
+        # those as not sent.
+        if isinstance(data, dict) and not hasattr(data, "getlist"):
+            data = {k: v for k, v in data.items() if v is not None}
+        return super().to_internal_value(data)
+
     PUBLIC_ROLES = (User.Role.SHIPPER, User.Role.DRIVER, User.Role.FLEET_OWNER)
 
     def validate_role(self, value):

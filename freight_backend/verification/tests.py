@@ -193,3 +193,15 @@ class VerificationFlowTests(APITestCase):
         self.assertEqual(self.client.get(q).data["results"], [])
         User.objects.filter(pk=self.driver.pk).update(is_verified=True)
         self.assertEqual(len(self.client.get(q).data["results"]), 1)
+
+class SignUpTests(APITestCase):
+    def test_null_fields_do_not_block_sign_up(self):
+        for role in ("driver", "shipper"):
+            with mock.patch("accounts.views.send_otp_verification"):
+                r = self.client.post("/api/auth/register/", {
+                    "username": role, "email": f"{role}@example.com", "password": "secret123",
+                    "first_name": "A", "last_name": "B", "role": role, "phone": "",
+                    "company_name": "", "national_id_number": None,
+                    "license_number": None, "license_expiry": None,
+                }, format="json")
+            self.assertEqual(r.status_code, 201, r.content)

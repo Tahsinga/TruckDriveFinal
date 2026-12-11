@@ -114,7 +114,7 @@ class AuthProvider extends ChangeNotifier {
         'national_id_number': nationalIdNumber,
         'license_number': licenseNumber,
         'license_expiry': licenseExpiry,
-      };
+      }..removeWhere((_, v) => v == null); // the server refuses nulls
 
       dynamic payload = data;
       if (nationalIdPath != null || licensePath != null) {
