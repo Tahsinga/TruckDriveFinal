@@ -86,6 +86,9 @@ class Verification(models.Model):
     )
     rejection_reason = models.TextField(blank=True)
     admin_notes = models.TextField(blank=True)
+    # Last AI first look at the photos (see ai_check.py)
+    ai_check = models.JSONField(null=True, blank=True)
+    ai_checked_at = models.DateTimeField(null=True, blank=True)
 
     updated_at = models.DateTimeField(auto_now=True)
 

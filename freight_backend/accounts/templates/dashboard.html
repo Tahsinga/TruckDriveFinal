@@ -566,47 +566,97 @@
   .stars .off{color:#3a4135}
   /* ---------- Verification review ---------- */
   .segc{margin-left:4px;color:var(--amber);font-weight:700}
-  .vq{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-  .vq-card{display:flex;align-items:center;gap:14px;text-align:left;background:var(--surface);border:1px solid var(--line);
-    border-radius:var(--r);padding:12px 14px;color:var(--text);transition:.15s;font:inherit;min-width:0}
-  .vq-card:hover{border-color:var(--teal);transform:translateY(-1px)}
-  .vq-card .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vq{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .vq-card{display:flex;align-items:center;gap:16px;text-align:left;background:linear-gradient(180deg,var(--surface-2),var(--surface));
+    border:1px solid var(--line);border-radius:18px;padding:16px;color:var(--text);transition:.18s;font:inherit;min-width:0}
+  .vq-card:hover{border-color:var(--teal);transform:translateY(-2px);box-shadow:var(--shadow)}
+  .vq-card .nm{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .vq-txt{flex:1;min-width:0}
+  .vq-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .vq-st{flex:none;align-self:flex-start}
-  .vq-face{width:56px;height:56px;border-radius:50%;overflow:hidden;flex:none;background:var(--teal-soft);color:var(--teal);
-    display:grid;place-items:center;font-weight:800;font-size:20px;border:2px solid var(--line)}
-  .vq-face.lg{width:72px;height:72px;font-size:26px;border-color:var(--teal)}
+  .vq-face{width:76px;height:76px;border-radius:20px;overflow:hidden;flex:none;background:var(--teal-soft);color:var(--teal);
+    display:grid;place-items:center;font-weight:800;font-size:26px;border:2px solid var(--line)}
+  .vq-face.lg{width:92px;height:92px;font-size:32px;border-radius:24px;border-color:var(--teal)}
   .vq-face img{width:100%;height:100%;object-fit:cover;display:block}
-  .modal.xwide{max-width:1060px}
-  .vfaces{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:10px;margin-bottom:18px;align-items:end}
-  .vdocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+
+  .vq-card .row-s,.rv .row-s{color:var(--muted);font-size:13px}
+  .brand.logo{gap:0!important}
+  /* One person's page: documents on the left, decision pinned on the right */
+  .rv{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:20px;align-items:start}
+  .rv-main{display:grid;gap:16px;min-width:0}
+  .rv-side{position:sticky;top:92px;max-height:calc(100vh - 108px);overflow:auto;display:grid;gap:14px;min-width:0}
+  .rv-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px 20px;min-width:0}
+  .rv-card>h3{font-family:var(--d-font);font-size:16px;font-weight:700;margin:0;letter-spacing:-.01em}
+  .rv-card>.lead{color:var(--muted);font-size:13px;margin:2px 0 14px}
+  .rv-hero{display:flex;align-items:center;gap:18px;background:
+    radial-gradient(520px 200px at 0 0,rgba(135,238,61,.13),transparent 70%),var(--surface)}
+  .rv-hero .nm{font-family:var(--d-font);font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+  .rv-hero .row-s{margin:4px 0 9px}
+  .rv .detail{margin-bottom:0}
+  .rv h4{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 8px}
+  .rv-pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:12px;margin-bottom:12px}
+  .rv-pair .vph .ph{aspect-ratio:auto;height:340px}
+  .rv-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .vdocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
   .vph{margin:0;min-width:0}
-  .vph .ph{aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line);
-    display:grid;place-items:center;color:var(--faint);font-size:12px;cursor:zoom-in;transition:.15s}
-  .vdocs .vph .ph{aspect-ratio:4/3}
-  .vph .ph:hover{border-color:var(--teal)}
-  .vph .ph img{width:100%;height:100%;object-fit:cover;display:block}
-  .vph .ph.none{border-style:dashed;cursor:default;color:var(--red)}
-  .vph .ph.pdf{color:var(--amber);font-weight:800;font-size:18px;cursor:pointer}
+  .vph .ph{position:relative;width:100%;padding:0;font:inherit;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#0a0c09;
+    border:1px solid var(--line);display:grid;place-items:center;color:var(--faint);font-size:13px;cursor:zoom-in;transition:.18s}
+  .vdocs .vph .ph{aspect-ratio:3/2}
+  .vph button.ph:hover,.vph button.ph:focus-visible{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft);outline:none}
+  .vph .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .vph.isdoc .ph img{object-fit:contain}
+  .vph .ph.none{border-style:dashed;cursor:default;color:var(--red);background:var(--red-soft)}
+  .vph .ph.pdf{color:var(--amber);font-weight:800;font-size:20px;cursor:pointer}
   .vph .ph.broken{cursor:default}
-  .vph figcaption{font-size:12px;color:var(--muted);margin-top:5px;text-align:center}
-  .vph.big figcaption{color:var(--teal);font-weight:600}
-  .vtruck{border:1px solid var(--line);border-radius:12px;padding:12px 12px 0;margin-bottom:12px;background:var(--surface-2)}
-  .vtruck-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+  .vph figcaption{font-size:12.5px;color:var(--muted);margin-top:6px;text-align:center}
+  .vtruck+.vtruck{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}
+  .vtruck-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .vtruck-h b{background:var(--amber);color:#1d1303;border-radius:7px;padding:3px 10px;letter-spacing:.06em}
   .vtruck-h span{color:var(--muted);font-size:13px}
-  .vwarn{background:var(--amber-soft);color:#f6d29a;border:1px solid rgba(239,159,39,.3);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+  .vwarn{background:var(--amber-soft);color:#f6d29a;border:1px solid rgba(239,159,39,.3);border-radius:14px;padding:12px 14px;font-size:13.5px}
   .vwarn.red{background:var(--red-soft);color:#ffc3bd;border-color:rgba(244,124,116,.3)}
-  .vchecks{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px 4px;margin-bottom:14px}
-  .vchecks .check{margin:6px 0 10px}
+
+  .ai-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+  .ai-head h3{margin:0;font-size:16px;font-family:var(--d-font);font-weight:700}
+  .ai-verdict{border-radius:14px;padding:12px 14px;margin:12px 0;font-size:13.5px}
+  .ai-verdict b{display:block;font-size:15.5px;margin-bottom:2px}
+  .ai-verdict.good{background:var(--green-soft)} .ai-verdict.good b{color:var(--green)}
+  .ai-verdict.look{background:var(--amber-soft)} .ai-verdict.look b{color:var(--amber-deep)}
+  .ai-verdict.problem{background:var(--red-soft)} .ai-verdict.problem b{color:var(--red)}
+  .ai-list{display:grid;gap:10px}
+  .ai-it{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:13px}
+  .ai-it .t{font-weight:600;line-height:1.35} .ai-it .n{color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+  .ai-ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800}
+  .ai-ic.pass{background:var(--green-soft);color:var(--green)} .ai-ic.warn{background:var(--amber-soft);color:var(--amber-deep)}
+  .ai-ic.fail{background:var(--red-soft);color:var(--red)} .ai-ic.unclear{background:var(--line-2);color:var(--muted)}
+  .ai-run{width:100%;margin-top:12px}
+  .ai-fine{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.45}
+  .ai-busy{display:flex;align-items:center;gap:12px;padding:16px 0 4px;color:var(--muted);font-size:13.5px}
+  .ai-spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--teal);animation:aispin .8s linear infinite;flex:none}
+  @keyframes aispin{to{transform:rotate(360deg)}}
+  .vchecks{margin:10px 0 4px}
+  .vchecks .check{align-items:flex-start;margin:0;padding:8px 0;line-height:1.4}
+  .vchecks .check input{margin:2px 0 0;flex:none}
+  .rv-acts{position:sticky;bottom:0;display:grid;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .rv-acts .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-  .chip{border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:999px;padding:5px 10px;font-size:12px}
+  .chip{border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:999px;padding:5px 10px;font-size:12px;text-align:left}
   .chip:hover{border-color:var(--teal)}
-  .lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.9);display:grid;place-items:center;padding:30px;cursor:zoom-out}
-  .lightbox img{max-width:94vw;max-height:86vh;border-radius:10px;cursor:zoom-in;transition:transform .2s}
-  .lightbox img.zoom{transform:scale(2);cursor:zoom-out}
-  .lightbox .lb-cap{position:fixed;bottom:18px;left:0;right:0;text-align:center;color:#c9d1c4;font-size:13px}
-  .lightbox .x{position:fixed;top:16px;right:18px;border:0;background:#1f241c;color:#fff;width:38px;height:38px;border-radius:10px;font-size:20px}
-  @media(max-width:700px){ .vfaces{grid-template-columns:repeat(3,1fr)} }
+
+  .lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.93);display:grid;place-items:center;padding:64px 72px;overflow:hidden}
+  .lightbox img{max-width:100%;max-height:calc(100vh - 140px);border-radius:10px;cursor:zoom-in;transition:transform .2s}
+  .lightbox img.zoom{cursor:zoom-out}
+  .lightbox button{border:0;background:#1f241c;color:#fff;min-width:42px;height:42px;border-radius:12px;font-size:18px;z-index:1}
+  .lightbox button:hover{background:#2f372a}
+  .lightbox .lb-top{position:fixed;top:14px;left:18px;right:18px;display:flex;gap:8px;align-items:center;z-index:1}
+  .lightbox .lb-cap{flex:1;color:#eef2ea;font-weight:600;font-size:15px}
+  .lightbox .lb-cap small{color:#a3ad9e;font-weight:400;margin-left:8px}
+  .lightbox .prev,.lightbox .next{position:fixed;top:calc(50% - 21px)} .lightbox .prev{left:16px} .lightbox .next{right:16px}
+  @media(max-width:1080px){ .rv{grid-template-columns:minmax(0,1fr)} .rv-side{position:static;max-height:none;overflow:visible} }
+  @media(max-width:700px){ .rv-pair{grid-template-columns:1fr} .rv-pair .vph .ph{height:280px} .rv-pair .vph .ph img{object-fit:contain} .rv-strip{grid-template-columns:1fr 1fr}
+    .vdocs{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))} .rv-hero{align-items:flex-start} .rv-hero .nm{font-size:20px}
+    .vq{grid-template-columns:1fr} .lightbox{padding:64px 12px} }
+  @media(prefers-reduced-motion:reduce){ .ai-spin{animation-duration:3s} }
 </style>
 </head>
 <body>
@@ -1780,6 +1830,7 @@ const VSTATUS = {
 function vpill(s){ const [c,l]=VSTATUS[s]||["grey",titleCase(s)];
   return '<span class="pill '+c+'"><span class="pd"></span>'+esc(l)+'</span>'; }
 
+const AI_VERDICT = { good:["green","Looks good"], look:["amber","Look closer"], problem:["red","Problem found"] };
 const FACE_ORDER = [["face_front","Straight"],["face_left","Turned left"],["face_right","Turned right"],["face_up","Chin up"],["face_down","Chin down"]];
 const REJECT_REASONS = [
   "Face photos are blurry or too dark. Please take them again in good light.",
@@ -1834,105 +1885,170 @@ const Verify = {
       '<button class="vq-card" onclick="Verify.review('+Number(r.user_id)+')">'+
         '<div class="vq-face"'+(r.face_url?' data-secure="'+esc(r.face_url)+'"':'')+'><span>'+esc(initials(r.full_name||r.username))+'</span></div>'+
         '<div class="vq-txt"><div class="nm">'+esc(r.full_name||r.username)+'</div>'+
-          '<div class="row-s">'+esc(titleCase(r.role==="fleet_owner"?"fleet owner":r.role))+' · '+esc(r.phone||"@"+r.username)+'</div>'+
-          '<div class="row-s">'+(r.submitted_at?"Sent "+esc(timeAgo(r.submitted_at)):"Not sent yet")+'</div></div>'+
-        '<div class="vq-st">'+vpill(r.status)+'</div>'+
+          '<div class="row-s">'+esc(titleCase(r.role))+' · '+esc(r.phone||"@"+r.username)+'</div>'+
+          '<div class="row-s">'+(r.submitted_at?"Sent "+esc(timeAgo(r.submitted_at)):"Not sent yet")+'</div>'+
+          '<div class="vq-tags">'+vpill(r.status)+(AI_VERDICT[r.ai]?'<span class="pill '+AI_VERDICT[r.ai][0]+'">AI: '+esc(AI_VERDICT[r.ai][1])+'</span>':'')+'</div></div>'+
       '</button>').join("")+'</div>';
     Secure.hydrate(body);
   },
 
   async review(userId){
+    Modal.close();
+    State.view="verify-review"; UI.setActive("verify");
+    const turn=Verify._turn=(Verify._turn||0)+1;
+    const here=()=>turn===Verify._turn&&State.view==="verify-review";
+    const back='<button class="btn ghost" onclick="Verify.open()">← Back to list</button>';
+    UI.page("Verification","",back); UI.content(UI.skeletons(3)); window.scrollTo(0,0);
     let r;
-    try{ r=await API.get("/admin/verifications/"+userId+"/"); }catch(ex){ return toast(ex.message,"bad"); }
-    Verify.rec=r;
-    const d=r.details||{}, has=k=>r.photos&&r.photos[k];
-    const ph=(path,label,big)=>path
-      ? '<figure class="vph'+(big?" big":"")+'"><div class="ph" data-secure="'+esc(path)+'" onclick="Verify.view(this,\''+esc(label).replace(/'/g,"&#39;")+'\')"><span>…</span></div><figcaption>'+esc(label)+'</figcaption></figure>'
-      : '<figure class="vph'+(big?" big":"")+'"><div class="ph none"><span>Missing</span></div><figcaption>'+esc(label)+'</figcaption></figure>';
-    const kindLabel=k=>((r.photo_kinds||[]).find(x=>x.kind===k)||{}).label||titleCase(k);
+    try{ r=await API.get("/admin/verifications/"+userId+"/"); }
+    catch(ex){ if(here()) UI.content(Views.errorBox(ex)); return; }
+    if(!here()) return;
+    Verify.rec=r; Verify._ai=false;
+    const d=r.details||{}, photo=k=>r.photos&&r.photos[k]&&r.photos[k].url;
+    const ph=(path,label,doc)=>'<figure class="vph'+(doc?" isdoc":"")+'">'+(path
+      ? '<button type="button" class="ph" data-secure="'+esc(path)+'" data-label="'+esc(label)+'" aria-label="Open '+esc(label)+'" onclick="Verify.view(this)"><span>Loading…</span></button>'
+      : '<div class="ph none"><span>Missing</span></div>')+'<figcaption>'+esc(label)+'</figcaption></figure>';
+    const kinds=r.photo_kinds||[];
+    const kindLabel=k=>(kinds.find(x=>x.kind===k)||{}).label||titleCase(k);
     const f=(l,v)=>tm(l,v==null||v===""?"—":v);
+    const grid=h=>'<div class="detail">'+h+'</div>';
+    const card=(title,lead,body)=>'<section class="rv-card"><h3>'+title+'</h3><div class="lead">'+lead+'</div>'+body+'</section>';
 
-    const faces='<div class="vfaces">'+FACE_ORDER.map(([k,l])=>ph(has(k)&&r.photos[k].url,l,k==="face_front")).join("")+'</div>';
-    const idKinds=["id_front","id_back","license_front","license_back","company_certificate","proof_of_address","police_clearance"]
-      .filter(k=>has(k)||(r.photo_kinds||[]).some(x=>x.kind===k&&x.required));
-    const docs='<div class="vdocs">'+idKinds.map(k=>ph(has(k)&&r.photos[k].url,kindLabel(k))).join("")+'</div>';
+    const person='<div class="rv-pair">'+ph(photo("face_front"),"Face, looking straight")+ph(photo("id_front"),"National ID, front",true)+'</div>'+
+      '<div class="rv-strip">'+FACE_ORDER.slice(1).map(([k,l])=>ph(photo(k),l)).join("")+'</div>';
+    const docs=["id_back","license_front","license_back","company_certificate","proof_of_address","police_clearance"]
+      .filter(k=>photo(k)||kinds.some(x=>x.kind===k&&x.required));
 
-    let personal=f("Full name",[d.first_name,d.last_name].filter(Boolean).join(" "))+f("Phone",d.phone)+f("Email",r.email)+
+    const expired=d.license_expiry&&new Date(d.license_expiry)<new Date();
+    let details=grid(f("Full name",[d.first_name,d.last_name].filter(Boolean).join(" "))+f("National ID number",d.national_id_number)+
       f("Date of birth",d.date_of_birth?fmtDate(d.date_of_birth)+" ("+age(d.date_of_birth)+")":"")+f("Gender",d.gender)+
-      f("National ID number",d.national_id_number)+f("Home address",d.home_address)+f("City",d.city)+f("Country",d.country);
-    let licence="";
-    if(r.needs_vehicle) licence=f("Licence number",d.license_number)+f("Class",d.license_class)+
-      f("Expires",d.license_expiry?fmtDate(d.license_expiry)+(new Date(d.license_expiry)<new Date()?" — EXPIRED":""):"")+f("Years driving",d.years_driving);
-    const kin=f("Name",d.next_of_kin_name)+f("Relationship",d.next_of_kin_relationship)+f("Phone",d.next_of_kin_phone)+f("Address",d.next_of_kin_address);
-    const company=(d.company_name||d.company_reg_number)?f("Company",d.company_name)+f("Registration number",d.company_reg_number)+f("Company address",d.company_address):"";
+      f("Phone",d.phone)+f("Email",r.email)+f("Home address",d.home_address)+f("City",d.city)+f("Country",d.country));
+    if(r.needs_vehicle) details+='<h4>Driving licence</h4>'+grid(f("Licence number",d.license_number)+f("Class",d.license_class)+
+      f("Expires",d.license_expiry?fmtDate(d.license_expiry)+(expired?" (expired)":""):"")+f("Years driving",d.years_driving));
+    details+='<h4>Next of kin</h4>'+grid(f("Name",d.next_of_kin_name)+f("Relationship",d.next_of_kin_relationship)+
+      f("Phone",d.next_of_kin_phone)+f("Address",d.next_of_kin_address));
+    if(d.company_name||d.company_reg_number) details+='<h4>Business</h4>'+grid(f("Company",d.company_name)+
+      f("Registration number",d.company_reg_number)+f("Company address",d.company_address));
 
     const vkinds=r.vehicle_photo_kinds||[];
-    const trucks=r.needs_vehicle?(r.vehicles.length?r.vehicles.map(v=>
-      '<div class="vtruck"><div class="vtruck-h"><b class="mono">'+esc(v.plate_number)+'</b><span>'+esc(truckLabel(v.truck_type))+' · '+esc(v.capacity_tonnes)+' t'+
-        (v.make_model?' · '+esc(v.make_model):'')+(v.year?' · '+esc(v.year):'')+'</span></div>'+
-      '<div class="vdocs">'+vkinds.filter(k=>k.required||v.photos[k.kind]).map(k=>ph(v.photos[k.kind]&&v.photos[k.kind].url,k.label)).join("")+'</div></div>'
-    ).join(""):'<div class="hint">No trucks added yet.</div>'):"";
+    const trucks=(r.vehicles||[]).map(v=>'<div class="vtruck"><div class="vtruck-h"><b class="mono">'+esc(v.plate_number)+'</b><span>'+
+        esc(truckLabel(v.truck_type))+' · '+esc(v.capacity_tonnes)+' t'+(v.make_model?' · '+esc(v.make_model):'')+(v.year?' · '+esc(v.year):'')+'</span></div>'+
+      '<div class="vdocs">'+vkinds.filter(k=>k.required||v.photos[k.kind]).map(k=>
+        ph(v.photos[k.kind]&&v.photos[k.kind].url,k.label,k.kind==="registration"||k.kind==="insurance")).join("")+'</div></div>').join("")
+      || '<div class="hint">No trucks added yet.</div>';
 
-    const checks=[
-      "The face in all five photos is the same person",
-      "The face matches the photo on the ID",
-      "Name, ID number and date of birth match the ID",
-    ];
-    if(r.needs_vehicle) checks.push("The licence is valid and the details match","The truck photos show the plate and the truck is in good condition");
-    checks.push("Next of kin details look real (call them if unsure)");
+    const checks=["The same person is in all five face photos","The face matches the photo on the ID",
+      "Name, ID number and date of birth match the ID"];
+    if(r.needs_vehicle) checks.push("The licence is valid and its details match","The trucks show their plates and are in good condition");
+    checks.push("The next of kin looks real (call if unsure)");
 
-    const missing=(r.missing||[]).length&&r.status!=="approved"
-      ? '<div class="vwarn"><b>Still missing:</b> '+r.missing.map(esc).join(" · ")+'</div>':"";
-    const reason=r.status==="rejected"&&r.rejection_reason?'<div class="vwarn red"><b>Sent back:</b> '+esc(r.rejection_reason)+'</div>':"";
+    const name=r.full_name||r.username;
+    UI.page(name,"Check the photos and details, then approve or send back.",back);
+    UI.content('<div class="rv"><div class="rv-main">'+
+      '<section class="rv-card rv-hero"><div class="vq-face lg"'+(photo("face_front")?' data-secure="'+esc(photo("face_front"))+'"':'')+'><span>'+esc(initials(name))+'</span></div>'+
+        '<div style="min-width:0"><div class="nm">'+esc(name)+'</div><div class="row-s">'+esc(titleCase(r.role))+' · @'+esc(r.username)+
+          (r.submitted_at?' · sent '+esc(timeAgo(r.submitted_at)):"")+'</div>'+vpill(r.status)+
+          (r.reviewed_by?' <span class="row-s">by '+esc(r.reviewed_by)+', '+esc(timeAgo(r.reviewed_at))+'</span>':'')+'</div></section>'+
+      ((r.missing||[]).length&&r.status!=="approved"?'<div class="vwarn"><b>Still missing:</b> '+r.missing.map(esc).join(" · ")+'</div>':"")+
+      (r.status==="rejected"&&r.rejection_reason?'<div class="vwarn red"><b>Sent back:</b> '+esc(r.rejection_reason)+'</div>':"")+
+      card("Face and ID","Compare the face with the ID. Click any photo to make it bigger.",person)+
+      (docs.length?card("Documents","Look for clear print, the right name and dates that are still valid.",'<div class="vdocs">'+docs.map(k=>ph(photo(k),kindLabel(k),true)).join("")+'</div>'):"")+
+      card("Details","What "+esc(d.first_name||"this person")+" typed in the app.",details)+
+      (r.needs_vehicle?card("Trucks","Check the plate, the tyres and the general condition.",trucks):"")+
+    '</div><aside class="rv-side">'+
+      '<section class="rv-card" id="rv-ai"></section>'+
+      '<section class="rv-card"><h3>Your checks</h3><div class="vchecks">'+checks.map(c=>
+        '<label class="check"><input type="checkbox" class="vchk" onchange="Verify.checks()"> <span>'+esc(c)+'</span></label>').join("")+'</div>'+
+        '<div class="field" style="margin:10px 0 0"><label for="v-notes">Private notes, only admins see these</label>'+
+        '<textarea id="v-notes" rows="2" placeholder="e.g. Called next of kin, confirmed." onchange="Verify.notes('+Number(r.user_id)+',this.value)">'+esc(r.admin_notes||"")+'</textarea></div></section>'+
+      '<div class="rv-acts" id="rv-acts"></div>'+
+    '</aside></div>');
+    Verify.paintAi(); Verify.paintActions();
+    Secure.hydrate(document.getElementById("content"));
+  },
 
-    Modal.open(
-      '<div class="m-head"><div class="who"><div class="vq-face lg"'+(has("face_front")?' data-secure="'+esc(r.photos.face_front.url)+'"':'')+'><span>'+esc(initials(r.full_name||r.username))+'</span></div>'+
-        '<div><h3>'+esc(r.full_name||r.username)+'</h3><div class="row-s" style="margin-top:2px">@'+esc(r.username)+' · '+esc(titleCase(r.role))+
-        (r.submitted_at?' · sent '+esc(fmtTime(r.submitted_at)):"")+'</div><div style="margin-top:6px">'+vpill(r.status)+
-        (r.reviewed_by?' <span class="row-s">by '+esc(r.reviewed_by)+' '+esc(timeAgo(r.reviewed_at))+'</span>':'')+'</div></div></div>'+
-        '<button class="x" onclick="Modal.close()">×</button></div>'+
-      '<div class="m-body">'+missing+reason+
-        '<div class="form-sec">Face scan</div>'+faces+
-        '<div class="form-sec">Identity documents</div>'+docs+
-        '<div class="form-sec">Personal details</div><div class="detail">'+personal+'</div>'+
-        (licence?'<div class="form-sec">Driving licence</div><div class="detail">'+licence+'</div>':'')+
-        '<div class="form-sec">Next of kin</div><div class="detail">'+kin+'</div>'+
-        (company?'<div class="form-sec">Business</div><div class="detail">'+company+'</div>':'')+
-        (r.needs_vehicle?'<div class="form-sec">Trucks and their condition</div>'+trucks:'')+
-        '<div class="form-sec">Your checks</div><div class="vchecks">'+checks.map((c,i)=>
-          '<label class="check"><input type="checkbox" class="vchk" onchange="Verify.checks()"> '+esc(c)+'</label>').join("")+'</div>'+
-        '<div class="field"><label>Private notes <span style="color:var(--faint)">(only admins see these)</span></label>'+
-          '<textarea id="v-notes" rows="2" placeholder="e.g. Called next of kin on 12 Dec, confirmed." onchange="Verify.notes('+r.user_id+',this.value)">'+esc(r.admin_notes||"")+'</textarea></div>'+
-      '</div>'+
-      '<div class="m-foot vfoot">'+
-        '<button class="btn ghost" onclick="Messaging.startWith('+r.user_id+')">✉ Message</button>'+
-        '<span style="flex:1"></span>'+
-        '<button class="btn danger" onclick="Verify.rejectForm()">'+(r.status==="approved"?"Take back approval":"Send back")+'</button>'+
-        '<button class="btn" id="v-approve" disabled onclick="Verify.approve(this)">'+(r.status==="approved"?"Approved ✓":"✓ Approve")+'</button>'+
-      '</div>');
-    document.getElementById("modal").classList.add("xwide");
-    Secure.hydrate(document.getElementById("modal"));
+  /* ---------- AI first look ---------- */
+  paintAi(error){
+    const el=document.getElementById("rv-ai"), r=Verify.rec; if(!el||!r) return;
+    const a=r.ai_check, run=(label,cls)=>'<button class="btn ai-run '+(cls||"")+'" onclick="Verify.aiCheck()">'+label+'</button>';
+    const err=error?'<div class="vwarn red" style="margin-top:12px">'+esc(error)+'</div>':"";
+    const head='<div class="ai-head"><h3>✨ AI check</h3>'+(a&&!Verify._ai?'<span class="row-s">'+esc(timeAgo(a.checked_at))+'</span>':"")+'</div>';
+    if(!r.ai_available&&!a){ el.innerHTML=head+'<div class="ai-fine">Not set up yet. Add a Gemini key on the server to turn it on.</div>'; return; }
+    if(Verify._ai){ el.innerHTML=head+'<div class="ai-busy" role="status"><span class="ai-spin"></span><span>Looking at the photos. This can take up to a minute.</span></div>'; return; }
+    if(!a){ el.innerHTML=head+'<div class="ai-fine" style="font-size:13.5px">Google Gemini compares the face with the ID and reads the documents for you.</div>'+err+run("Check with AI")+
+      '<div class="ai-fine">The photos are sent to Google when you click.</div>'; return; }
+    const mark={pass:"✓",warn:"!",fail:"✕",unclear:"?"}, v=AI_VERDICT[a.overall]||AI_VERDICT.look;
+    const item=(st,t,n)=>'<div class="ai-it"><span class="ai-ic '+st+'" role="img" aria-label="'+st+'">'+mark[st]+'</span><div><div class="t">'+esc(t)+'</div>'+(n?'<div class="n">'+n+'</div>':"")+'</div></div>';
+    const rank={fail:0,warn:1,unclear:2,pass:3};
+    const list=(a.checks||[]).map(c=>Object.assign({},c,{status:mark[c.status]?c.status:"unclear"})).sort((x,y)=>rank[x.status]-rank[y.status]);
+    el.innerHTML=head+
+      (a.stale?'<div class="vwarn" style="margin-top:12px">Photos or details were sent again after this check. Run it again.</div>':"")+err+
+      '<div class="ai-verdict '+(AI_VERDICT[a.overall]?a.overall:"look")+'"><b>'+esc(v[1])+'</b>'+esc(a.summary)+'</div>'+
+      '<div class="ai-list">'+list.map(c=>item(c.status,c.title,esc(c.note))).join("")+'</div>'+
+      '<h4>Typed in the app and read from the photo</h4><div class="ai-list">'+(a.compared||[]).map(c=>
+        c.match===true ? item("pass",c.label,esc(c.read))
+        : c.match===false ? item("warn",c.label,"Typed: "+esc(c.typed||"nothing")+"<br>Photo: "+esc(c.read))
+        : item("unclear",c.label,"Couldn't read it. Typed: "+esc(c.typed||"nothing"))).join("")+'</div>'+
+      (r.ai_available?run("Check again","ghost"):"")+
+      '<div class="ai-fine">AI can be wrong, so you make the decision. Checking sends the photos to Google.</div>';
+  },
+  async aiCheck(){
+    const r=Verify.rec; if(!r||Verify._ai) return;
+    const turn=Verify._turn, here=()=>turn===Verify._turn&&Verify.rec===r;
+    Verify._ai=true; Verify.paintAi();
+    let error;
+    try{
+      const n=await API.post("/admin/verifications/"+r.user_id+"/ai-check/",{});
+      r.ai_check=n.ai_check;
+    }catch(ex){ error=ex.status===504||ex.status===502?"The check took too long. Try again.":ex.message; }
+    if(!here()) return;
+    Verify._ai=false; Verify.paintAi(error);
+  },
+
+  paintActions(){
+    const el=document.getElementById("rv-acts"), r=Verify.rec; if(!el||!r) return;
+    el.innerHTML='<button class="btn" id="v-approve" disabled onclick="Verify.approve(this)">'+(r.status==="approved"?"Approved ✓":"✓ Yes, this is them. Approve")+'</button>'+
+      '<div class="two"><button class="btn ghost" onclick="Messaging.startWith('+Number(r.user_id)+')">✉ Message</button>'+
+      '<button class="btn danger" onclick="Verify.rejectForm()">'+(r.status==="approved"?"Take back approval":"Send back")+'</button></div>'+
+      '<div class="ai-fine" id="v-why" style="margin:0;text-align:center"></div>';
     Verify.checks();
   },
-
   checks(){
     const all=[...document.querySelectorAll(".vchk")], btn=document.getElementById("v-approve"); if(!btn) return;
-    const r=Verify.rec||{};
-    const ok=all.every(c=>c.checked)&&!(r.missing||[]).length&&r.status!=="approved";
-    btn.disabled=!ok;
-    btn.title=r.status==="approved"?"Already approved":(r.missing||[]).length?"Some things are still missing":"Tick every check first";
+    const r=Verify.rec||{}, left=all.filter(c=>!c.checked).length, gone=(r.missing||[]).length;
+    btn.disabled=!!left||!!gone||r.status==="approved";
+    document.getElementById("v-why").textContent=r.status==="approved"?"":gone?"Some things are still missing.":
+      left?"Tick "+left+" more "+(left===1?"check":"checks")+" to approve.":"";
   },
 
-  view(node,label){
+  // Photo viewer: arrows move between photos, click to zoom, R turns the photo.
+  view(node){
     if(!node.dataset.open) return;
     if(node.dataset.pdf){ window.open(node.dataset.open,"_blank","noopener"); return; }
-    const lb=document.createElement("div"); lb.className="lightbox";
-    lb.innerHTML='<img src="'+node.dataset.open+'" alt=""><div class="lb-cap"></div><button class="x">×</button>';
-    lb.querySelector(".lb-cap").textContent=label+" · click the photo to zoom";
-    let zoom=false; const img=lb.querySelector("img");
-    img.onclick=e=>{ e.stopPropagation(); zoom=!zoom; img.classList.toggle("zoom",zoom); };
-    lb.onclick=()=>lb.remove();
-    document.body.appendChild(lb);
+    const all=[...document.querySelectorAll("#content .vph .ph")].filter(n=>n.dataset.open&&!n.dataset.pdf);
+    let i=all.indexOf(node), zoom=false, turn=0;
+    const lb=document.createElement("div"); lb.className="lightbox"; lb.setAttribute("role","dialog"); lb.setAttribute("aria-modal","true");
+    lb.innerHTML='<div class="lb-top"><div class="lb-cap"></div><button class="rot" aria-label="Turn photo" title="Turn">⟳</button><button class="x" aria-label="Close" title="Close">×</button></div>'+
+      '<button class="prev" aria-label="Previous photo">‹</button><img alt=""><button class="next" aria-label="Next photo">›</button>';
+    const img=lb.querySelector("img"), cap=lb.querySelector(".lb-cap");
+    const draw=()=>{ img.style.transform="rotate("+turn+"deg) scale("+(zoom?2.2:1)+")"; img.classList.toggle("zoom",zoom); };
+    const show=n=>{ i=(n+all.length)%all.length; zoom=false; turn=0; img.style.transformOrigin="";
+      img.src=all[i].dataset.open; img.alt=all[i].dataset.label;
+      cap.innerHTML=esc(all[i].dataset.label)+'<small>'+(i+1)+' of '+all.length+'</small>'; draw(); };
+    const close=()=>{ lb.remove(); document.removeEventListener("keydown",keys,true); node.focus(); };
+    const rotate=()=>{ turn+=90; draw(); };
+    const keys=e=>{
+      const act={ArrowLeft:()=>show(i-1),ArrowRight:()=>show(i+1),Escape:close,r:rotate,R:rotate}[e.key];
+      if(act){ e.preventDefault(); e.stopPropagation(); act(); } };
+    img.onclick=e=>{ e.stopPropagation(); zoom=!zoom;
+      if(zoom&&turn%360===0){ const b=img.getBoundingClientRect(); img.style.transformOrigin=((e.clientX-b.left)/b.width*100)+"% "+((e.clientY-b.top)/b.height*100)+"%"; }
+      else if(zoom) img.style.transformOrigin="";
+      draw(); };
+    const on=(q,fn)=>lb.querySelector(q).onclick=e=>{ e.stopPropagation(); fn(); };
+    on(".prev",()=>show(i-1)); on(".next",()=>show(i+1)); on(".rot",rotate); on(".x",close);
+    lb.onclick=close;
+    document.addEventListener("keydown",keys,true);
+    document.body.appendChild(lb); show(i); lb.querySelector(".x").focus();
   },
 
   async notes(id,v){ try{ await API.patch("/admin/verifications/"+id+"/",{admin_notes:v}); toast("Notes saved.","ok"); }catch(ex){ toast(ex.message,"bad"); } },
@@ -1944,19 +2060,19 @@ const Verify = {
     try{
       await API.post("/admin/verifications/"+r.user_id+"/approve/",{});
       toast((r.full_name||r.username)+" is verified.","ok");
-      Modal.close(); Verify.after();
+      Verify.after();
     }catch(ex){ toast(ex.message,"bad"); btn.disabled=false; }
   },
 
   rejectForm(){
-    const foot=document.querySelector(".vfoot"); if(!foot) return;
-    foot.outerHTML='<div class="m-foot vreject"><div style="width:100%">'+
-      '<div class="field"><label>What should they fix? They will see this message on their phone.</label>'+
+    const el=document.getElementById("rv-acts"); if(!el) return;
+    el.innerHTML='<div class="field" style="margin:0"><label for="v-reason">What should they fix? They get this on their phone and by email.</label>'+
       '<div class="chips">'+REJECT_REASONS.map((t,i)=>'<button class="chip" type="button" onclick="Verify.addReason('+i+')">'+esc(t.split(".")[0])+'</button>').join("")+'</div>'+
       '<textarea id="v-reason" rows="3" placeholder="Explain clearly what to redo."></textarea></div>'+
-      '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" onclick="Verify.review('+Verify.rec.user_id+')">Cancel</button>'+
-      '<button class="btn danger" onclick="Verify.reject(this)">Send back to '+esc((Verify.rec.details||{}).first_name||Verify.rec.username)+'</button></div></div></div>';
+      '<div class="two"><button class="btn ghost" onclick="Verify.paintActions()">Cancel</button>'+
+      '<button class="btn danger" onclick="Verify.reject(this)">Send back</button></div>';
     document.getElementById("v-reason").focus();
+    el.scrollIntoView({block:"nearest"});
   },
   addReason(i){ const t=document.getElementById("v-reason"); t.value=(t.value?t.value.trim()+" ":"")+REJECT_REASONS[i]; t.focus(); },
   async reject(btn){
@@ -1966,15 +2082,10 @@ const Verify = {
     try{
       await API.post("/admin/verifications/"+Verify.rec.user_id+"/reject/",{reason});
       toast("Sent back. They'll get a notification.","ok");
-      Modal.close(); Verify.after();
+      Verify.after();
     }catch(ex){ toast(ex.message,"bad"); btn.disabled=false; }
   },
-  after(){
-    Verify.refreshCount();
-    if(State.view==="verify") Verify.load();
-    else if(State.view==="overview") Views.overview();
-    else if(PEOPLE[State.view]) People.load();
-  },
+  after(){ if(State.view==="verify-review") Verify.open(); Verify.refreshCount(); },
   async refreshCount(){
     try{ const d=await API.get("/admin/verifications/?status=pending&role="); UI.setCount("verify",(d.counts||{}).pending||0); }catch(_){}
   },

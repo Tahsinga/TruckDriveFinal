@@ -3,7 +3,7 @@ from django.urls import reverse
 from rest_framework import serializers
 
 from .models import IdentityPhoto, Verification, VehiclePhoto
-from . import rules
+from . import ai_check, rules
 
 User = get_user_model()
 
@@ -130,5 +130,7 @@ def build_record(user, verification, include_admin=False):
             "admin_notes": verification.admin_notes,
             "reviewed_by": verification.reviewed_by.username if verification.reviewed_by else None,
             "is_active": user.is_active,
+            "ai_available": ai_check.available(),
+            "ai_check": ai_check.saved(user, verification),
         })
     return record

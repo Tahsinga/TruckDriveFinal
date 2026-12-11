@@ -1,4 +1,5 @@
 import io
+import json
 import shutil
 import tempfile
 from datetime import date
@@ -41,7 +42,7 @@ DETAILS = {
 
 
 @override_settings(PRIVATE_MEDIA_ROOT=TMP, REQUIRE_VERIFICATION=True)
-class VerificationFlowTests(APITestCase):
+class VerificationBase(APITestCase):
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
@@ -75,6 +76,8 @@ class VerificationFlowTests(APITestCase):
             self.assertEqual(r.status_code, 201, r.content)
         return truck
 
+
+class VerificationFlowTests(VerificationBase):
     def test_cannot_submit_until_complete(self):
         self.client.force_authenticate(self.driver)
         res = self.client.get("/api/verification/")
@@ -205,3 +208,76 @@ class SignUpTests(APITestCase):
                     "license_number": None, "license_expiry": None,
                 }, format="json")
             self.assertEqual(r.status_code, 201, r.content)
+
+
+@override_settings(PRIVATE_MEDIA_ROOT=TMP, GEMINI_API_KEY="k", GEMINI_MODELS=["a", "b"])
+class AiCheckTests(VerificationBase):
+    """Gemini itself is replaced."""
+
+    def reply(self, **read):
+        from verification import ai_check
+        data = {
+            "summary": "All fine.",
+            "checks": [{"key": k, "status": "pass", "note": "ok"} for k in ai_check.CHECKS],
+            "read": dict({"id_name": "MOYO RUDO", "id_number": "63 123456 A12",
+                          "id_date_of_birth": "1990-04-02", "license_name": "Rudo Moyo",
+                          "license_number": "L-123", "license_expiry": "2030-01-01"}, **read),
+            "plates": [{"truck": 1, "plate": "abc 123"}],
+        }
+        return {"candidates": [{"content": {"parts": [{"text": json.dumps(data)}]}}]}
+
+    def check(self, **kw):
+        with mock.patch("verification.ai_check._post", **kw) as post:
+            res = self.client.post(f"/api/admin/verifications/{self.driver.id}/ai-check/")
+        return res, post
+
+    def test_result_advises_but_never_approves(self):
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        self.client.force_authenticate(self.admin)
+        res, post = self.check(return_value=self.reply())
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["ai_check"]["overall"], "good", res.data["ai_check"])
+        self.assertFalse(res.data["ai_check"]["stale"])
+        self.assertEqual(res.data["status"], "pending")
+        self.assertFalse(User.objects.get(pk=self.driver.pk).is_verified)
+        # Nothing the person typed goes to Google.
+        body = post.call_args[0][1].decode()
+        for secret in ("Moyo", "63-123456", "+263771234567", "ABC123", "1990-04-02"):
+            self.assertNotIn(secret, body)
+        # The person never sees it.
+        self.client.force_authenticate(self.driver)
+        self.assertNotIn("ai_check", self.client.get("/api/verification/").data)
+
+    def test_mismatch_and_stale(self):
+        truck = self.fill_driver()
+        self.client.force_authenticate(self.admin)
+        res, _ = self.check(return_value=self.reply(id_number="63-999999-A-12"))
+        self.assertEqual(res.data["ai_check"]["overall"], "look")
+        row = [c for c in res.data["ai_check"]["compared"] if c["label"] == "ID number"][0]
+        self.assertIs(row["match"], False)
+        self.client.force_authenticate(self.driver)
+        self.client.post(f"/api/verification/vehicles/{truck.id}/photos/", {"kind": "front", "image": photo()})
+        self.client.force_authenticate(self.admin)
+        rec = self.client.get(f"/api/admin/verifications/{self.driver.id}/").data
+        self.assertTrue(rec["ai_check"]["stale"])
+
+    def test_falls_back_to_next_model_then_gives_up(self):
+        import urllib.error
+        busy = lambda: urllib.error.HTTPError("u", 503, "busy", {}, io.BytesIO(b"busy"))
+        self.fill_driver()
+        self.client.force_authenticate(self.admin)
+        res, post = self.check(side_effect=[busy(), self.reply()])
+        self.assertEqual(res.data["ai_check"]["model"], "b")
+        res, _ = self.check(side_effect=[busy(), busy()])
+        self.assertEqual(res.status_code, 503)
+        with override_settings(GEMINI_API_KEY=""):
+            res, post = self.check(return_value=self.reply())
+        self.assertEqual(res.status_code, 503)
+        post.assert_not_called()
+
+    def test_only_admins(self):
+        self.client.force_authenticate(self.driver)
+        res, post = self.check(return_value=self.reply())
+        self.assertEqual(res.status_code, 403)
+        post.assert_not_called()

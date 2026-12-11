@@ -272,6 +272,12 @@ PRIVATE_MEDIA_ROOT = _env_str("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_medi
 # Unverified accounts can't post loads, bid, or show up to shippers. Off while
 # running the test suite so older tests needn't verify every user.
 REQUIRE_VERIFICATION = _env_bool("REQUIRE_VERIFICATION", "test" not in sys.argv)
+# AI first look at verification photos. The key lives only in the server's .env;
+# without one the console simply doesn't offer the check. Models are tried in order.
+GEMINI_API_KEY = _env_str("GEMINI_API_KEY")
+GEMINI_MODELS = [m.strip() for m in _env_str(
+    "GEMINI_MODELS", "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-flash-lite-latest"
+).split(",") if m.strip()]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 JAZZMIN_SETTINGS = {

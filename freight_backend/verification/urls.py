@@ -15,6 +15,8 @@ urlpatterns = [
     path("admin/verifications/", views.AdminVerificationListView.as_view(), name="admin-verifications"),
     path("admin/verifications/<int:user_id>/", views.AdminVerificationDetailView.as_view(),
          name="admin-verification"),
+    path("admin/verifications/<int:user_id>/ai-check/", views.AdminAiCheckView.as_view(),
+         name="admin-verification-ai-check"),
     path("admin/verifications/<int:user_id>/approve/", views.AdminApproveView.as_view(),
          name="admin-verification-approve"),
     path("admin/verifications/<int:user_id>/reject/", views.AdminRejectView.as_view(),

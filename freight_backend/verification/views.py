@@ -18,6 +18,7 @@ from marketplace.permissions import IsAdmin
 from notifications.models import Notification
 from notifications.utils import send_user_notification
 
+from . import ai_check
 from .models import IdentityPhoto, Verification, VehiclePhoto
 from .serializers import (
     USER_FIELDS, VERIFICATION_FIELDS, DetailsSerializer, build_record,
@@ -266,6 +267,9 @@ class AdminVerificationListView(APIView):
                 "status": v.status if v else Verification.Status.NOT_SUBMITTED,
                 "submitted_at": v.submitted_at if v else None,
                 "reviewed_at": v.reviewed_at if v else None,
+                # Only while it still matches what was last sent.
+                "ai": (v.ai_check or {}).get("overall") if v and v.ai_checked_at and (
+                    not v.submitted_at or v.ai_checked_at >= v.submitted_at) else None,
                 "face_url": f"/api/verification/files/identity/{face.id}/" if face else None,
             })
         counts = {
@@ -288,6 +292,20 @@ class AdminVerificationDetailView(APIView):
         verification = _record_for(user)
         verification.admin_notes = str(request.data.get("admin_notes", ""))[:5000]
         verification.save(update_fields=["admin_notes", "updated_at"])
+        return Response(build_record(user, verification, include_admin=True))
+
+
+class AdminAiCheckView(APIView):
+    """POST: have Gemini look at the photos now. It only advises the admin."""
+    permission_classes = [IsAdmin]
+
+    def post(self, request, user_id):
+        user = get_object_or_404(User, pk=user_id)
+        verification = _record_for(user)
+        try:
+            ai_check.run(user, verification)
+        except ai_check.AiCheckError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(build_record(user, verification, include_admin=True))
 
 
