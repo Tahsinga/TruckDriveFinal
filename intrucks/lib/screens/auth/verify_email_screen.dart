@@ -5,9 +5,19 @@ import '../../providers/auth_provider.dart';
 import 'auth_ui.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
-  const VerifyEmailScreen({super.key, this.initialEmail});
+  const VerifyEmailScreen({
+    super.key,
+    this.initialEmail,
+    this.username,
+    this.password,
+  });
 
   final String? initialEmail;
+
+  /// Straight from sign-up: used to sign in once the code is accepted, so the
+  /// person goes right on to their face scan and documents.
+  final String? username;
+  final String? password;
 
   @override
   State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -44,6 +54,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     if (!mounted) return;
 
     if (ok) {
+      final username = widget.username, password = widget.password;
+      if (username != null && password != null) {
+        final signedIn = await auth.login(username, password);
+        if (!mounted) return;
+        if (signedIn) {
+          Navigator.popUntil(context, (route) => route.isFirst);
+          return;
+        }
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Email verified. You can sign in now.'),

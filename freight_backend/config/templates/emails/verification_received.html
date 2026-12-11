@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+{% block title %}We received your details{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#2b720c;">Thank you, {{ user_name }}</h2>
+<p>We received your face scan, documents and details.</p>
+<p>Someone on our team will now check that they are really yours. You can't use the app until this is done.</p>
+<p>We will email you as soon as you are approved, or if anything needs fixing.</p>
+<p>The innTruck Team</p>
+{% endblock %}

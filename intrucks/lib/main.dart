@@ -19,6 +19,7 @@ import 'screens/auth/register_screen.dart';
 import 'screens/auth/verify_email_screen.dart';
 import 'screens/auth/welcome_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/verify/verify_hub_screen.dart';
 import 'screens/incoming_call_screen.dart';
 import 'screens/driver/job_confirm_screen.dart';
 import 'screens/trips/trip_track_screen.dart';
@@ -262,7 +263,11 @@ class _RootState extends State<_Root> {
 
     return switch (auth.status) {
       AuthStatus.unknown => const SplashScreen(),
-      AuthStatus.authenticated => const HomeScreen(),
+      // Nobody gets into the app until an admin has checked who they are.
+      AuthStatus.authenticated =>
+        (auth.user?.isVerified ?? false) || auth.user?.role == 'admin'
+            ? const HomeScreen()
+            : const VerifyHubScreen(),
       AuthStatus.unauthenticated => const WelcomeScreen(),
     };
   }

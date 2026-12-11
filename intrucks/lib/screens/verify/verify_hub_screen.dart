@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,9 +11,9 @@ import 'verify_details_screen.dart';
 import 'verify_photos_screen.dart';
 import 'verify_widgets.dart';
 
-const faceKinds = ['face_front', 'face_left', 'face_right', 'face_up', 'face_down'];
-
-/// "Verify my account": every step, what's done, and the Send button.
+/// What everyone sees until an admin approves them: the steps to send their
+/// face, documents and details, then a waiting screen. The app's root shows
+/// the home screen instead as soon as the account is verified.
 class VerifyHubScreen extends StatefulWidget {
   const VerifyHubScreen({super.key});
 
@@ -19,22 +21,60 @@ class VerifyHubScreen extends StatefulWidget {
   State<VerifyHubScreen> createState() => _VerifyHubScreenState();
 }
 
-class _VerifyHubScreenState extends State<VerifyHubScreen> {
+class _VerifyHubScreenState extends State<VerifyHubScreen>
+    with WidgetsBindingObserver {
   final _api = VerificationApi.instance;
   String? _error;
   bool _sending = false;
 
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    // While waiting, notice the admin's answer even if the live notification
+    // is missed.
+    _poll = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_api.record.value?.isPending ?? false) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  Future<void> _logout() async {
+    final auth = context.read<AuthProvider>();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text('What you have sent so far is saved.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+        ],
+      ),
+    );
+    if (yes == true) await auth.logout();
   }
 
   Future<void> _load() async {
-    setState(() => _error = null);
+    if (!mounted) return;
+    if (_error != null) setState(() => _error = null);
     try {
       final r = await _api.load();
-      if (r.isApproved && mounted) context.read<AuthProvider>().refreshMe();
+      if (!r.editable && mounted) context.read<AuthProvider>().refreshMe();
     } catch (e) {
       if (mounted) setState(() => _error = _api.errorOf(e, 'Could not load. Check your connection.'));
     }
@@ -49,20 +89,6 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
     setState(() => _sending = true);
     try {
       await _api.submit();
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.verified_user_rounded, color: AppTheme.lime, size: 40),
-          title: const Text('Sent for review'),
-          content: const Text(
-            'Thank you. Our team is checking your details. You will get a notification as soon as you are approved.',
-          ),
-          actions: [
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-          ],
-        ),
-      );
     } catch (e) {
       if (mounted) showError(context, _api.errorOf(e, 'Could not send. Try again.'));
     } finally {
@@ -75,7 +101,16 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
     final isDriver = context.watch<AuthProvider>().user?.isDriver ?? false;
     return Scaffold(
       backgroundColor: AppTheme.background(context),
-      appBar: AppBar(title: const Text('Verify my account')),
+      appBar: AppBar(
+        title: const Text('Verify my account'),
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            onPressed: _logout,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
+      ),
       body: ValueListenableBuilder<VerificationRecord?>(
         valueListenable: _api.record,
         builder: (context, r, _) {
@@ -96,6 +131,7 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
                     ),
             );
           }
+          if (!r.editable) return _Waiting(record: r, onCheck: _load);
           final steps = _steps(r, isDriver);
           final done = steps.where((s) => s.done).length;
           return RefreshIndicator(
@@ -109,7 +145,6 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
                   _StepTile(
                     number: i + 1,
                     step: steps[i],
-                    locked: !r.editable && steps[i].lockable,
                     onTap: () => _open(steps[i].screen),
                   ),
                 const SizedBox(height: 8),
@@ -125,8 +160,7 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
                     ),
                   ],
                 ),
-                if (r.editable) ...[
-                  const SizedBox(height: 20),
+                const SizedBox(height: 20),
                   SizedBox(
                     height: 54,
                     child: FilledButton.icon(
@@ -144,7 +178,6 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
                       ),
                     ),
                   ),
-                ],
               ],
             ),
           );
@@ -206,7 +239,6 @@ class _VerifyHubScreenState extends State<VerifyHubScreen> {
               ? 'Add your truck, then photograph it'
               : 'Every side, the cab and the papers',
           done: trucksDone,
-          lockable: false, // new trucks can be added any time
           screen: const VerifyTrucksScreen(),
         ),
     ];
@@ -218,7 +250,6 @@ class _Step {
   final String title;
   final String subtitle;
   final bool done;
-  final bool lockable;
   final Widget screen;
   const _Step({
     required this.icon,
@@ -226,7 +257,6 @@ class _Step {
     required this.subtitle,
     required this.done,
     required this.screen,
-    this.lockable = true,
   });
 }
 
@@ -244,17 +274,7 @@ class _StatusCard extends StatelessWidget {
     late final IconData icon;
     late final String title;
     late final String body;
-    if (r.isApproved) {
-      color = AppTheme.lime;
-      icon = Icons.verified_rounded;
-      title = 'You are verified';
-      body = 'Your account is approved. Thank you for helping keep innTruck safe.';
-    } else if (r.isPending) {
-      color = AppTheme.amber;
-      icon = Icons.hourglass_top_rounded;
-      title = 'Waiting for review';
-      body = 'We are checking your details. This usually takes less than a day. You will get a notification.';
-    } else if (r.isRejected) {
+    if (r.isRejected) {
       color = const Color(0xFFF47C74);
       icon = Icons.error_outline_rounded;
       title = 'Please fix a few things';
@@ -262,7 +282,7 @@ class _StatusCard extends StatelessWidget {
     } else {
       color = AppTheme.lime;
       icon = Icons.shield_rounded;
-      title = 'Get verified to start working';
+      title = 'Show us who you are';
       body = 'Before you can post loads or take jobs, we need to know who you are. It takes about 10 minutes.';
     }
     return Container(
@@ -288,7 +308,7 @@ class _StatusCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(body, style: TextStyle(height: 1.4, color: AppTheme.secondaryText(context))),
-          if (r.editable) ...[
+          ...[
             const SizedBox(height: 14),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
@@ -310,11 +330,10 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _StepTile extends StatelessWidget {
-  const _StepTile({required this.number, required this.step, required this.locked, required this.onTap});
+  const _StepTile({required this.number, required this.step, required this.onTap});
 
   final int number;
   final _Step step;
-  final bool locked;
   final VoidCallback onTap;
 
   @override
@@ -360,12 +379,100 @@ class _StepTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(locked ? Icons.lock_outline_rounded : Icons.chevron_right_rounded,
+                Icon(Icons.chevron_right_rounded,
                     color: AppTheme.secondaryText(context)),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Everything is sent: nothing to do but wait for an admin's answer.
+class _Waiting extends StatelessWidget {
+  const _Waiting({required this.record, required this.onCheck});
+
+  final VerificationRecord record;
+  final Future<void> Function() onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final email = context.watch<AuthProvider>().user?.email ?? '';
+    Widget line(IconData icon, String text, {required bool done, bool now = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            children: [
+              Icon(icon,
+                  color: done ? AppTheme.lime : (now ? AppTheme.amber : AppTheme.secondaryText(context))),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(text,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: now ? FontWeight.w700 : FontWeight.w400,
+                        color: done || now
+                            ? AppTheme.primaryText(context)
+                            : AppTheme.secondaryText(context))),
+              ),
+            ],
+          ),
+        );
+    return RefreshIndicator(
+      onRefresh: onCheck,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(24, 36, 24, 32 + MediaQuery.of(context).padding.bottom),
+        children: [
+          Center(
+            child: Container(
+              width: 104,
+              height: 104,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.amber.withValues(alpha: 0.14),
+              ),
+              child: const Icon(Icons.hourglass_top_rounded, color: AppTheme.amber, size: 52),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text('We are checking your details',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 24, fontWeight: FontWeight.w700, color: AppTheme.primaryText(context))),
+          const SizedBox(height: 10),
+          Text(
+            email.isEmpty
+                ? 'Someone on our team is making sure it is really you. The app opens as soon as you are approved.'
+                : 'Someone on our team is making sure it is really you. We will email $email, and the app opens as soon as you are approved.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, height: 1.45, color: AppTheme.secondaryText(context)),
+          ),
+          const SizedBox(height: 26),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.surface(context),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.border(context)),
+            ),
+            child: Column(
+              children: [
+                line(Icons.check_circle_rounded, 'Details and photos sent', done: true),
+                line(Icons.hourglass_top_rounded, 'Our team checks them',
+                    done: record.isApproved, now: record.isPending),
+                line(Icons.lock_open_rounded, 'You start using innTruck', done: false),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: onCheck,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Check now'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          ),
+        ],
       ),
     );
   }

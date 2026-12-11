@@ -28,7 +28,7 @@ class LiveSync with WidgetsBindingObserver {
   LiveSync({required this.market, required this.notifications, this.auth}) {
     _eventsSub = notifications.events.listen((n) {
       final d = n.data;
-      if (d['type'] == 'rating') auth?.refreshMe();
+      if (d['type'] == 'rating' || d['type'] == 'verification') auth?.refreshMe();
       if (d.containsKey('trip_id') || d.containsKey('load_id') || d.containsKey('bid_id')) {
         _sync();
       }

@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/theme.dart';
 import '../../core/verification_api.dart';
 
+const faceKinds = ['face_front', 'face_left', 'face_right', 'face_up', 'face_down'];
+
 /// One of my private photos, loaded with my login.
 class SecureImage extends StatelessWidget {
   const SecureImage(this.url, {super.key, this.fit = BoxFit.cover});

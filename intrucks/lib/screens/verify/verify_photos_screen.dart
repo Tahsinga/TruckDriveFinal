@@ -4,7 +4,6 @@ import '../../core/theme.dart';
 import '../../core/truck_types.dart';
 import '../../core/verification_api.dart';
 import '../driver/add_vehicle_screen.dart';
-import 'verify_hub_screen.dart' show faceKinds;
 import 'verify_widgets.dart';
 
 const _docTips = {

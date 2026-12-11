@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block title %}You are approved{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#2b720c;">You're approved, {{ user_name }}!</h2>
+<p>We checked your face, documents and details and confirmed that it's you.</p>
+<p>Open the innTruck app: you can now {% if is_driver %}find loads and send offers{% else %}post loads and choose drivers{% endif %}.</p>
+<p>The innTruck Team</p>
+{% endblock %}

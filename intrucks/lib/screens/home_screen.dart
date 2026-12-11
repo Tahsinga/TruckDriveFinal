@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
-import '../core/verification_api.dart';
 import '../core/work_mode.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -21,7 +20,6 @@ import 'shipper/my_loads_screen.dart';
 import 'shipper/post_load_screen.dart';
 import 'trips/trips_screen.dart';
 import 'settings_screen.dart';
-import 'verify/verify_hub_screen.dart';
 import 'profile_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/map_truck.dart';
@@ -60,97 +58,13 @@ class _HomeScreenState extends State<HomeScreen> {
         _market!.refreshTripsSilently().then((_) => _maybeAskForRating());
       }
       ApiClient.verificationRequired.addListener(_askToVerify);
-      _remindToVerify();
     });
   }
 
-  bool _verifyAsked = false;
-
-  /// Once per session, right after sign-in: unverified accounts are asked to
-  /// finish verification (or told what to fix after a send-back).
-  Future<void> _remindToVerify() async {
-    final user = context.read<AuthProvider>().user;
-    if (user == null || user.isVerified || user.role == 'admin') return;
-    VerificationRecord r;
-    try {
-      r = await VerificationApi.instance.load();
-    } catch (_) {
-      return;
-    }
-    if (!mounted || r.isPending) return;
-    if (r.isApproved) {
-      context.read<AuthProvider>().refreshMe();
-      return;
-    }
-    _showVerifySheet(
-      title: r.isRejected ? 'Please fix your verification' : 'Verify your account',
-      body: r.isRejected && r.rejectionReason.isNotEmpty
-          ? r.rejectionReason
-          : (user.isDriver
-              ? 'To keep everyone safe, drivers are checked before they can take jobs. Add your details, a face scan, your ID, licence and truck photos.'
-              : 'To keep everyone safe, shippers are checked before they can post loads. Add your details, a face scan and your ID.'),
-    );
-  }
-
-  /// The server refused something because the account isn't verified yet.
+  /// The server says this account isn't verified (an admin took approval
+  /// back): reload my profile, and the app shows the verification gate.
   void _askToVerify() {
-    if (!mounted) return;
-    final r = VerificationApi.instance.record.value;
-    _showVerifySheet(
-      title: r?.isPending == true ? 'Your account is being checked' : 'Verify your account first',
-      body: r?.isPending == true
-          ? 'We are reviewing your details. You can do this as soon as you are approved. We will send you a notification.'
-          : 'You need to be verified before you can do this. It takes about 10 minutes.',
-      pending: r?.isPending == true,
-    );
-  }
-
-  Future<void> _showVerifySheet({required String title, required String body, bool pending = false}) async {
-    if (_verifyAsked) return;
-    _verifyAsked = true;
-    final go = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: AppTheme.surface(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(pending ? Icons.hourglass_top_rounded : Icons.verified_user_rounded,
-                  color: pending ? AppTheme.amber : AppTheme.lime, size: 52),
-              const SizedBox(height: 12),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppTheme.primaryText(ctx))),
-              const SizedBox(height: 8),
-              Text(body,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(height: 1.4, color: AppTheme.secondaryText(ctx))),
-              const SizedBox(height: 20),
-              if (!pending)
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  child: const Text('Verify now', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(pending ? 'OK' : 'Later'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    _verifyAsked = false;
-    if (go == true && mounted) {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const VerifyHubScreen()));
-      if (mounted) context.read<AuthProvider>().refreshMe();
-    }
+    if (mounted) context.read<AuthProvider>().refreshMe();
   }
 
   @override
@@ -460,10 +374,6 @@ class _ProfilePage extends StatelessWidget {
                 24 + MediaQuery.of(context).padding.bottom,
               ),
               children: [
-                if (user != null && user.isVerified != true && user.role != 'admin') ...[
-                  const _VerifyCard(),
-                  const SizedBox(height: 24),
-                ],
                 _sectionHeader(context, 'Profile'),
                 _profileCard(context, [
                   _profileItem(context, Icons.person_rounded, 'Profile details', () {
@@ -726,77 +636,3 @@ class _AnnouncementDialog extends StatelessWidget {
   }
 }
 
-
-/// "Verify my account" on the Me page until the account is approved.
-class _VerifyCard extends StatelessWidget {
-  const _VerifyCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<VerificationRecord?>(
-      valueListenable: VerificationApi.instance.record,
-      builder: (context, r, _) {
-        final pending = r?.isPending == true;
-        final rejected = r?.isRejected == true;
-        final color = pending ? AppTheme.amber : (rejected ? const Color(0xFFF47C74) : AppTheme.lime);
-        return Material(
-          color: color.withValues(alpha: 0.10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: color.withValues(alpha: 0.5)),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const VerifyHubScreen()),
-              );
-              if (context.mounted) context.read<AuthProvider>().refreshMe();
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(
-                    pending
-                        ? Icons.hourglass_top_rounded
-                        : (rejected ? Icons.error_outline_rounded : Icons.verified_user_rounded),
-                    color: color,
-                    size: 32,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          pending
-                              ? 'Verification: waiting for review'
-                              : (rejected ? 'Verification: please fix a few things' : 'Verify my account'),
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.primaryText(context),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          pending
-                              ? 'We will notify you when you are approved.'
-                              : 'Needed before you can start working.',
-                          style: TextStyle(fontSize: 13, color: AppTheme.secondaryText(context)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: AppTheme.secondaryText(context)),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}

@@ -1,8 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -25,16 +21,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _pass = TextEditingController();
   final _phone = TextEditingController();
   final _company = TextEditingController();
-  final _nationalIdNum = TextEditingController();
-  final _licenseNum = TextEditingController();
-  DateTime? _licenseExpiry;
   final _form = GlobalKey<FormState>();
   String _role = 'shipper';
   bool _obscure = true;
-
-  XFile? _nationalId;
-  XFile? _license;
-  final _picker = ImagePicker();
 
   bool get _isDriver => _role == 'driver';
 
@@ -47,24 +36,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _pass.dispose();
     _phone.dispose();
     _company.dispose();
-    _nationalIdNum.dispose();
-    _licenseNum.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_form.currentState!.validate()) return;
-
-    if (_isDriver && (_nationalId == null || _license == null)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('National ID and License pictures are required'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-      return;
-    }
 
     final auth = context.read<AuthProvider>();
     final ok = await auth.register(
@@ -76,24 +53,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       role: _role,
       phone: _phone.text.trim(),
       companyName: _company.text.trim(),
-      nationalIdNumber: _nationalIdNum.text.trim(),
-      nationalIdPath: _nationalId?.path,
-      licenseNumber: _licenseNum.text.trim(),
-      licensePath: _license?.path,
-      licenseExpiry: _licenseExpiry != null
-          ? DateFormat('yyyy-MM-dd').format(_licenseExpiry!)
-          : null,
     );
     if (ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Account created. Enter the OTP from your email.'),
+          content: Text('Account created. Enter the code from your email.'),
         ),
       );
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => VerifyEmailScreen(initialEmail: _email.text.trim()),
+          builder: (_) => VerifyEmailScreen(
+            initialEmail: _email.text.trim(),
+            username: _user.text.trim(),
+            password: _pass.text,
+          ),
         ),
       );
     } else if (mounted && auth.error != null) {
@@ -101,51 +75,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text(auth.error!)));
     }
-  }
-
-  Future<void> _pickDoc(bool isId) async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Take a photo'),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: const Text('Choose from gallery'),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (source == null) return;
-    final file = await _picker.pickImage(source: source, imageQuality: 60);
-    if (file != null) {
-      setState(() {
-        if (isId) {
-          _nationalId = file;
-        } else {
-          _license = file;
-        }
-      });
-    }
-  }
-
-  Future<void> _pickExpiry() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate:
-          _licenseExpiry ?? DateTime.now().add(const Duration(days: 365)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 3650)),
-    );
-    if (d != null) setState(() => _licenseExpiry = d);
   }
 
   Widget _field(
@@ -303,14 +232,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             validator: (v) =>
                 (v == null || v.length < 6) ? 'Min 6 characters' : null,
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: _isDriver
-                ? _driverSection()
-                : const SizedBox(width: double.infinity),
-          ),
+          const SizedBox(height: 24),
+          _NextSteps(isDriver: _isDriver),
           const SizedBox(height: 28),
           BrandButton(
             label: _isDriver ? 'Sign up as driver' : 'Sign up as shipper',
@@ -337,89 +260,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _driverSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 24),
-        const _SectionLabel('Driver verification'),
-        _field(
-          _nationalIdNum,
-          'National ID number',
-          Icons.credit_card_outlined,
-          validator: (v) => _isDriver ? _required(v) : null,
-        ),
-        const SizedBox(height: 12),
-        _field(
-          _licenseNum,
-          'License number',
-          Icons.drive_eta_outlined,
-          validator: (v) => _isDriver ? _required(v) : null,
-        ),
-        const SizedBox(height: 12),
-        InkWell(
-          onTap: _pickExpiry,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.event_outlined,
-                  size: 20,
-                  color: Colors.white70,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _licenseExpiry != null
-                        ? 'Expires ${DateFormat('d MMM yyyy').format(_licenseExpiry!)}'
-                        : 'License expiry date',
-                    style: TextStyle(
-                      color: _licenseExpiry != null
-                          ? Colors.white
-                          : Colors.white70,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.calendar_month_rounded,
-                  size: 20,
-                  color: Colors.white70,
-                ),
-              ],
+}
+
+/// What sign-up asks for after the email code, so nobody is surprised.
+class _NextSteps extends StatelessWidget {
+  final bool isDriver;
+  const _NextSteps({required this.isDriver});
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      (Icons.face_rounded, 'A scan of your face'),
+      (
+        Icons.badge_outlined,
+        isDriver ? 'Photos of your ID and driver\'s licence' : 'Photos of your ID',
+      ),
+      (Icons.family_restroom_rounded, 'Your details and next of kin'),
+      if (isDriver) (Icons.photo_camera_outlined, 'Photos of your truck'),
+      (Icons.verified_user_outlined, 'Our team checks it and emails you'),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: BoxDecoration(
+        color: Brand.field,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Brand.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'After this step',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _DocTile(
-                label: 'National ID',
-                icon: Icons.badge_outlined,
-                file: _nationalId,
-                onTap: () => _pickDoc(true),
+          const SizedBox(height: 10),
+          for (final (icon, text) in steps)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  Icon(icon, size: 19, color: Brand.lime),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: const TextStyle(color: Brand.soft, fontSize: 14),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _DocTile(
-                label: 'Driver license',
-                icon: Icons.card_membership_outlined,
-                file: _license,
-                onTap: () => _pickDoc(false),
-              ),
-            ),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -540,128 +436,3 @@ class _RoleToggle extends StatelessWidget {
   }
 }
 
-class _DocTile extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final XFile? file;
-  final VoidCallback onTap;
-  const _DocTile({
-    required this.label,
-    required this.icon,
-    required this.file,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final done = file != null;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        height: 130,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: done ? Colors.white : Colors.white.withValues(alpha: 0.25),
-            width: done ? 1.6 : 1,
-          ),
-        ),
-        child: done
-            ? Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.file(File(file!.path), fit: BoxFit.cover),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.65),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 10,
-                    right: 10,
-                    bottom: 10,
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_circle,
-                          color: Brand.lime,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            label,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.edit,
-                        color: Colors.white,
-                        size: 14,
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: AppIcon(icon, color: Colors.white, size: 24),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Tap to add photo',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}

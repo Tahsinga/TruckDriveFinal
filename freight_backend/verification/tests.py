@@ -2,9 +2,11 @@ import io
 import shutil
 import tempfile
 from datetime import date
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core import mail
 from django.test import override_settings
 from PIL import Image
 from rest_framework.test import APITestCase
@@ -22,6 +24,11 @@ def photo(name="p.jpg"):
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "red").save(buf, "JPEG")
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
+
+
+class InlineThread:
+    def __init__(self, target):
+        self.start = target
 
 
 DETAILS = {
@@ -44,6 +51,12 @@ class VerificationFlowTests(APITestCase):
         self.driver = User.objects.create_user(username="drv", password="x12345", role="driver")
         self.shipper = User.objects.create_user(username="shp", password="x12345", role="shipper")
         self.admin = User.objects.create_user(username="adm", password="x12345", role="admin")
+        # Emails go out on a thread; send them straight away in tests.
+        patcher = mock.patch("config.emails.threading", mock.Mock(Thread=InlineThread))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        User.objects.filter(pk=self.driver.pk).update(email="drv@example.com")
+        self.driver.refresh_from_db()
         self.other = User.objects.create_user(username="oth", password="x12345", role="driver")
 
     def fill_driver(self):
@@ -94,6 +107,9 @@ class VerificationFlowTests(APITestCase):
         self.client.post(f"/api/admin/verifications/{self.driver.id}/approve/")
         self.driver.refresh_from_db()
         self.assertTrue(self.driver.is_verified)
+        self.assertEqual([m.to for m in mail.outbox], [["drv@example.com"]] * 2)
+        self.assertEqual([m.subject for m in mail.outbox], [
+            "We received your details", "Your innTruck account is approved"])
         self.assertEqual(Verification.objects.get(user=self.driver).status, "approved")
 
     def test_reject_needs_reason_and_reopens_editing(self):
@@ -107,9 +123,15 @@ class VerificationFlowTests(APITestCase):
         res = self.client.get("/api/verification/")
         self.assertEqual(res.data["status"], "rejected")
         self.assertEqual(res.data["rejection_reason"], "Face photo is blurry")
+        self.assertIn("Face photo is blurry", mail.outbox[-1].body)
         self.assertTrue(res.data["can_submit"])
         self.assertEqual(self.client.patch("/api/verification/", {"city": "Gweru"},
                                            format="json").status_code, 200)
+
+    def test_removed_approval_can_be_sent_again(self):
+        Verification.objects.create(user=self.driver, status="approved")
+        self.client.force_authenticate(self.driver)
+        self.assertEqual(self.client.get("/api/verification/").data["status"], "rejected")
 
     def test_photos_are_private(self):
         self.client.force_authenticate(self.driver)

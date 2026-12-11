@@ -1,12 +1,12 @@
 {% extends "emails/base_email.html" %}
 {% block title %}Daily summary{% endblock %}
 {% block content %}
-<h2 style="margin-top:0; color:#1b5e20;">TruckRequest daily summary</h2>
+<h2 style="margin-top:0; color:#1b5e20;">innTruck daily summary</h2>
 <table role="presentation" style="width:100%; margin:16px 0; font-size:14px;">
   <tr><td style="padding:6px 0; color:#666;">New signups</td><td style="padding:6px 0; text-align:right;">{{ stats.new_signups }}</td></tr>
   <tr><td style="padding:6px 0; color:#666;">Pending verifications</td><td style="padding:6px 0; text-align:right;">{{ stats.pending_verifications }}</td></tr>
   <tr><td style="padding:6px 0; color:#666;">Open disputes</td><td style="padding:6px 0; text-align:right;">{{ stats.open_disputes }}</td></tr>
   <tr><td style="padding:6px 0; color:#666;">Loads posted</td><td style="padding:6px 0; text-align:right;">{{ stats.loads_posted }}</td></tr>
 </table>
-<p>— TruckRequest Admin Reports</p>
+<p>— innTruck Admin Reports</p>
 {% endblock %}

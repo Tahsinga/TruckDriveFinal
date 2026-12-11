@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config import emails
 from marketplace.models import Vehicle
 from marketplace.permissions import IsAdmin
 from notifications.models import Notification
@@ -35,6 +36,14 @@ DOCUMENT_KINDS = {
 
 def _record_for(user):
     verification, _ = Verification.objects.get_or_create(user=user)
+    if verification.status == Verification.Status.APPROVED and not user.is_verified:
+        # An admin switched the account back to unverified: let the person
+        # send their details again instead of leaving them stuck.
+        verification.status = Verification.Status.REJECTED
+        verification.rejection_reason = (
+            "Your approval was removed. Check your details and send them again."
+        )
+        verification.save()
     return verification
 
 
@@ -174,6 +183,7 @@ class SubmitVerificationView(APIView):
         verification.submitted_at = timezone.now()
         verification.rejection_reason = ""
         verification.save()
+        emails.send_verification_received(user)
         return Response(build_record(user, verification))
 
 
@@ -303,6 +313,7 @@ class AdminApproveView(APIView):
             notification_type=Notification.NotificationType.SYSTEM,
             data={"type": "verification", "status": "approved"},
         )
+        emails.send_verification_approved(user)
         return Response(build_record(user, verification, include_admin=True))
 
 
@@ -333,4 +344,5 @@ class AdminRejectView(APIView):
             notification_type=Notification.NotificationType.SYSTEM,
             data={"type": "verification", "status": "rejected"},
         )
+        emails.send_verification_rejected(user, verification.rejection_reason)
         return Response(build_record(user, verification, include_admin=True))

@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Please fix your details{% endblock %}
+{% block content %}
+<h2 style="margin-top:0; color:#b71c1c;">Please fix a few things, {{ user_name }}</h2>
+<p>We checked your details but could not approve your account yet.</p>
+<p style="background-color:#fdf0db; padding:12px 14px; border-radius:6px;"><strong>What to fix:</strong> {{ reason }}</p>
+<p>Open the innTruck app, fix this, then tap <strong>Send again for review</strong>.</p>
+<p>The innTruck Team</p>
+{% endblock %}
