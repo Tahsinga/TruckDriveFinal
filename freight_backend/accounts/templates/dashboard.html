@@ -2048,7 +2048,8 @@ const Verify = {
     el.innerHTML='<button class="btn" id="v-approve" disabled onclick="Verify.approve(this)">'+(r.status==="approved"?"Approved ✓":"✓ Yes, this is them. Approve")+'</button>'+
       '<div class="two"><button class="btn ghost" onclick="Messaging.startWith('+Number(r.user_id)+')">✉ Message</button>'+
       '<button class="btn danger" onclick="Verify.rejectForm()">'+(r.status==="approved"?"Take back approval":"Send back")+'</button></div>'+
-      '<button class="btn ghost sm" style="color:var(--muted)" onclick="People.remove('+Number(r.user_id)+',this)">Delete this account</button>'+
+      '<div class="two"><button class="btn ghost sm" onclick="People.form(\''+(r.role==="shipper"?"shippers":"drivers")+'\','+Number(r.user_id)+')">✎ Edit details</button>'+
+      '<button class="btn ghost sm" style="color:var(--muted)" onclick="People.remove('+Number(r.user_id)+',this)">Delete account</button></div>'+
       '<div class="ai-fine" id="v-why" style="margin:0;text-align:center"></div>';
     Verify.checks();
   },
@@ -2312,9 +2313,26 @@ const People = {
       '<div style="margin-top:10px"><button class="btn ghost sm" onclick="Vehicles.form(0,'+ownerId+')">+ Add vehicle for this driver</button></div>';
   },
 
-  form(kind,id){
+  async form(kind,id){
     const cfg=PEOPLE[kind], u=id?(People.cache[id]||{}):{}, edit=!!id;
+    // Everything else they told us at verification, so it can be corrected too.
+    let vd=null;
+    if(edit && kind!=="admins"){
+      try{ vd=(await API.get("/admin/verifications/"+id+"/")).details||{}; }
+      catch(ex){ toast("Couldn't load their verification details: "+ex.message,"bad"); }
+    }
     const v=k=>esc(u[k]==null?"":u[k]);
+    const vin=(name,label,o={})=>'<div class="field"><label>'+label+'</label>'+
+      (o.options
+        ? '<select data-v="'+name+'"><option value="">Not given</option>'+[...new Set(o.options.concat((vd||{})[name]?[String(vd[name])]:[]))].map(x=>'<option'+(String((vd||{})[name]||"")===x?' selected':'')+'>'+esc(x)+'</option>').join("")+'</select>'
+        : '<input data-v="'+name+'" type="'+(o.type||"text")+'" value="'+esc((vd||{})[name]==null?"":vd[name])+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.type==="number"?' min="0" max="80"':'')+'>')+'</div>';
+    const personal = vd ? '<div class="form-sec">Personal details</div>'+
+      '<div class="grid2">'+vin("date_of_birth","Date of birth",{type:"date"})+vin("gender","Gender",{options:["Male","Female","Other"]})+'</div>'+
+      vin("home_address","Home address")+
+      '<div class="grid2">'+vin("city","City or town")+vin("country","Country",{ph:"Zimbabwe"})+'</div>' : "";
+    const kin = vd ? '<div class="form-sec">Next of kin</div>'+
+      '<div class="grid2">'+vin("next_of_kin_name","Name")+vin("next_of_kin_relationship","Relationship",{ph:"e.g. Brother"})+'</div>'+
+      '<div class="grid2">'+vin("next_of_kin_phone","Phone",{ph:"+263…"})+vin("next_of_kin_address","Address")+'</div>' : "";
     const inp=(name,label,o={})=>'<div class="field"><label>'+label+(o.req?'':' <span style="color:var(--faint)">(optional)</span>')+'</label>'+
       '<input name="'+name+'" type="'+(o.type||"text")+'" value="'+(o.type==="password"?"":v(name))+'"'+(o.req?' required':'')+
       (o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.min?' minlength="'+o.min+'"':'')+(o.auto?' autocomplete="'+o.auto+'"':'')+'>'+
@@ -2339,13 +2357,17 @@ const People = {
         '<div class="form-sec">Documents</div>'+
         '<div class="grid2">'+inp("national_id_number","National ID number",{ph:"63-123456A78"})+file("national_id_image","National ID photo")+'</div>'+
         '<div class="grid2">'+inp("license_number","Licence number")+inp("license_expiry","Licence expiry",{type:"date"})+'</div>'+
+        (vd?'<div class="grid2">'+vin("license_class","Licence class",{ph:"e.g. 2 or 4"})+vin("years_driving","Years driving",{type:"number"})+'</div>':'')+
         file("license_image","Licence photo")+
-        login+verified;
+        personal+kin+login+verified;
     }else if(kind==="shippers"){
       body = '<div class="form-sec">Shipper</div>'+
         inp("company_name","Company or trading name",{req:true,ph:"e.g. Agri Co"})+
         '<div class="grid2">'+inp("first_name","Contact first name")+inp("last_name","Contact last name")+'</div>'+
-        contact+login+verified;
+        contact+
+        (vd?'<div class="grid2">'+vin("company_reg_number","Company registration number")+vin("company_address","Company address")+'</div>'+
+          inp("national_id_number","National ID number",{ph:"63-123456A78"}):'')+
+        personal+kin+login+verified;
     }else{
       body = '<div class="form-sec">Administrator</div>'+
         '<div class="grid2">'+inp("first_name","First name",{req:true})+inp("last_name","Last name",{req:true})+'</div>'+
@@ -2359,7 +2381,7 @@ const People = {
         '<div class="m-foot" style="padding:6px 0 0"><button type="button" class="btn ghost" onclick="Modal.close()">Cancel</button>'+
           '<button class="btn" type="submit">'+(edit?"Save changes":"Create "+cfg.one)+'</button></div>'+
       '</form>');
-    Modal._wide(kind==="drivers");
+    Modal._wide(kind==="drivers"||!!vd);
   },
 
   async submit(e,kind,id){
@@ -2368,6 +2390,11 @@ const People = {
     err.textContent=""; btn.disabled=true;
     const fd=new FormData();
     fd.append("role", f.role ? f.role.value : (kind==="admins"?"admin":"shipper"));
+    const details={};
+    f.querySelectorAll("[data-v]").forEach(el=>{
+      const val=el.value.trim();
+      details[el.dataset.v]= val==="" && (el.type==="date"||el.type==="number") ? null : (el.type==="number"?Number(val):val);
+    });
     f.querySelectorAll("input").forEach(el=>{
       if(!el.name) return;
       if(el.type==="file"){ if(el.files[0]) fd.append(el.name, el.files[0]); return; }
@@ -2380,9 +2407,11 @@ const People = {
       const u = id ? await API.patch("/admin/users/"+id+"/",fd,{isForm:true})
                    : await API.post("/admin/users/",fd,{isForm:true});
       People.cache[u.id]=u;
+      if(id && Object.keys(details).length) await API.patch("/admin/verifications/"+id+"/",details);
       toast((id?"Saved changes to ":"Created ")+personName(u)+".","ok");
       Modal.close(); Views.refreshPendingCounts();
-      if(State.view===kind) People.load(); else People.list(kind);
+      if(State.view==="verify-review") Verify.review(id);
+      else if(State.view===kind) People.load(); else People.list(kind);
     }catch(ex){ err.textContent=ex.message; btn.disabled=false; }
     return false;
   },

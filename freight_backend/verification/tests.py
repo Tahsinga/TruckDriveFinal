@@ -376,3 +376,31 @@ class AutoCheckTests(VerificationBase):
         res = self.submit(post)
         post.assert_not_called()
         self.assertIsNone(res.data["ai_feedback"])
+
+
+@override_settings(PRIVATE_MEDIA_ROOT=TMP)
+class AdminCorrectionTests(VerificationBase):
+    def test_admin_corrects_details_and_comparison_follows(self):
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        v = Verification.objects.get(user=self.driver)
+        v.admin_notes = "keep me"
+        v.ai_check = {"overall": "look", "summary": "", "checks": [], "compared": [], "model": "a",
+                      "read": {"id_name": "Rudo Moyo", "id_number": "63-123456-A-12",
+                               "id_date_of_birth": "1991-05-06", "license_name": "", "license_number": "",
+                               "license_expiry": ""}, "plates": {}}
+        from django.utils import timezone
+        v.ai_checked_at = timezone.now()
+        v.save()
+        self.client.force_authenticate(self.admin)
+        url = f"/api/admin/verifications/{self.driver.id}/"
+        row = lambda d: [c for c in d["ai_check"]["compared"] if c["label"] == "Date of birth"][0]
+        self.assertIs(row(self.client.get(url).data)["match"], False)
+        res = self.client.patch(url, {"date_of_birth": "1991-05-06", "next_of_kin_name": "Chipo Moyo",
+                                      "license_class": "4"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIs(row(res.data)["match"], True)
+        self.assertEqual(res.data["details"]["next_of_kin_name"], "Chipo Moyo")
+        self.assertEqual(res.data["admin_notes"], "keep me")  # notes untouched when not sent
+        self.assertEqual(res.data["status"], "pending")
+        self.assertEqual(self.client.patch(url, {"date_of_birth": "not a date"}, format="json").status_code, 400)

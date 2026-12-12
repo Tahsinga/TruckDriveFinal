@@ -310,11 +310,28 @@ class AdminVerificationDetailView(APIView):
         return Response(build_record(user, _record_for(user), include_admin=True))
 
     def patch(self, request, user_id):
-        """Only the admin's private notes."""
+        """The admin's private notes and/or corrections to any detail the person
+        gave (date of birth, address, next of kin...), at any stage."""
         user = get_object_or_404(User, pk=user_id)
         verification = _record_for(user)
-        verification.admin_notes = str(request.data.get("admin_notes", ""))[:5000]
-        verification.save(update_fields=["admin_notes", "updated_at"])
+        if "admin_notes" in request.data:
+            verification.admin_notes = str(request.data.get("admin_notes") or "")[:5000]
+        ser = DetailsSerializer(data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        user_changes = [f for f in USER_FIELDS if f in data]
+        for f in user_changes:
+            setattr(user, f, data[f] if data[f] is not None else (None if f == "license_expiry" else ""))
+        for f in VERIFICATION_FIELDS:
+            if f in data:
+                value = data[f]
+                if value is None and f not in ("date_of_birth", "years_driving"):
+                    value = ""
+                setattr(verification, f, value)
+        with transaction.atomic():
+            if user_changes:
+                user.save(update_fields=user_changes)
+            verification.save()
         return Response(build_record(user, verification, include_admin=True))
 
 

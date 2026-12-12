@@ -314,6 +314,9 @@ def run(user, verification):
         "overall": _overall(checks, compared),
         "summary": str(reply.get("summary") or "")[:800],
         "checks": checks, "compared": compared, "model": model,
+        # What was read, so the comparison can follow later corrections.
+        "read": {k: str(read.get(k) or "")[:120] for k in READ_FIELDS},
+        "plates": {str(k): str(v or "")[:40] for k, v in plates.items() if isinstance(k, int)},
         "seconds": round(time.monotonic() - started, 1),
     }
     verification.ai_checked_at = asked_at
@@ -347,7 +350,14 @@ def saved(user, verification):
         times += [p.uploaded_at for v in user.vehicles.all() for p in v.photos.all()]
     if verification.submitted_at:
         times.append(verification.submitted_at)
-    return dict(verification.ai_check, checked_at=at, stale=any(t > at for t in times))
+    result = dict(verification.ai_check, checked_at=at, stale=any(t > at for t in times))
+    if isinstance(result.get("read"), dict):
+        # An admin may have corrected a typed detail since: compare again.
+        trucks = list(user.vehicles.all().order_by("id")[:MAX_TRUCKS]) if user.is_driver else []
+        plates = {int(k): v for k, v in (result.get("plates") or {}).items() if str(k).isdigit()}
+        result["compared"] = _comparisons(user, verification, result["read"], plates, trucks)
+        result["overall"] = _overall(result.get("checks") or [], result["compared"])
+    return result
 
 
 # --- Straight after a shipper submits -------------------------------------------
