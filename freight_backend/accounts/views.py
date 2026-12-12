@@ -20,6 +20,7 @@ User = get_user_model()
 
 from django.db.models import Q
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 
 from marketplace.permissions import IsAdmin
@@ -308,14 +309,29 @@ class AdminUserViewSet(viewsets.ModelViewSet):
       search=...                username / name / email / phone / company
       is_verified=true|false
       is_active=true|false
-    Accounts are suspended (is_active=false) rather than deleted, so their
-    loads, trips and payments stay intact.
+    Suspending (is_active=false) keeps everything. DELETE removes the account
+    and everything that hangs off it; GET .../deletion/ says what that is.
     """
 
     serializer_class = AdminUserSerializer
     permission_classes = [IsAdmin]
     pagination_class = AdminUserPagination
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    @action(detail=True, methods=["get"])
+    def deletion(self, request, pk=None):
+        """What deleting this account would remove, and whether it may be deleted now."""
+        from .deletion import impact
+        return Response(impact(self.get_object(), request.user))
+
+    def destroy(self, request, *args, **kwargs):
+        from .deletion import delete_account, impact
+        user = self.get_object()
+        info = impact(user, request.user)
+        if info["blocked"]:
+            return Response({"detail": info["blocked"]}, status=status.HTTP_409_CONFLICT)
+        delete_account(user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def get_queryset(self):
         qs = User.objects.all().order_by("-created_at", "-id")

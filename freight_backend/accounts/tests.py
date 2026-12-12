@@ -157,7 +157,33 @@ class AdminUserManagementTests(APITestCase):
         self.assertEqual(self.client.patch(detail, {"role": "shipper"}, format="json").status_code,
                          status.HTTP_400_BAD_REQUEST)
 
-    def test_delete_is_not_allowed(self):
-        self.client.force_authenticate(self.admin)
+    def test_delete_account(self):
+        from marketplace.models import Bid, Load, Rating, Trip
         detail = reverse("admin-users-detail", args=[self.driver.pk])
-        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.client.force_authenticate(self.shipper)
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_403_FORBIDDEN)
+
+        load = Load.objects.create(shipper=self.shipper, title="Maize", weight_kg=1000,
+                                   origin="Harare", destination="Mutare", pickup_date="2030-01-01")
+        bid = Bid.objects.create(load=load, driver=self.driver, price=100, eta_hours=5)
+        trip = Trip.objects.create(load=load, bid=bid, driver=self.driver)
+        self.client.force_authenticate(self.admin)
+        # A trip in progress blocks it.
+        info = self.client.get(detail + "deletion/").data
+        self.assertIn("trip in progress", info["blocked"])
+        self.assertEqual(info["trips"], 1)
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_409_CONFLICT)
+
+        trip.status = Trip.Status.COMPLETED
+        trip.save()
+        Rating.objects.create(trip=trip, rater=self.driver, ratee=self.shipper, score=5)
+        self.shipper.rating_count, self.shipper.rating_avg = 1, 5
+        self.shipper.save()
+        self.assertEqual(self.client.delete(detail).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(User.objects.filter(pk=self.driver.pk).exists())
+        self.assertTrue(Load.objects.filter(pk=load.pk).exists())  # the shipper's load stays
+        self.shipper.refresh_from_db()
+        self.assertEqual(self.shipper.rating_count, 0)  # the deleted driver's rating went too
+
+        mine = reverse("admin-users-detail", args=[self.admin.pk])
+        self.assertEqual(self.client.delete(mine).status_code, status.HTTP_409_CONFLICT)

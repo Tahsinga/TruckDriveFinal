@@ -657,6 +657,27 @@
     .vdocs{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))} .rv-hero{align-items:flex-start} .rv-hero .nm{font-size:20px}
     .vq{grid-template-columns:1fr} .lightbox{padding:64px 12px} }
   @media(prefers-reduced-motion:reduce){ .ai-spin{animation-duration:3s} }
+
+  /* Confirm / input dialogs (instead of the browser's pop-ups) */
+  .dlg-scrim{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);display:grid;place-items:center;
+    padding:20px;animation:dlgfade .15s ease-out}
+  .dlg{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg);
+    padding:24px;animation:dlgpop .18s cubic-bezier(.2,.9,.3,1.2)}
+  .dlg-ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;margin-bottom:14px;
+    background:var(--teal-soft);color:var(--teal)}
+  .dlg.danger .dlg-ic{background:var(--red-soft);color:var(--red)}
+  .dlg.warn .dlg-ic{background:var(--amber-soft);color:var(--amber)}
+  .dlg h3{margin:0 0 6px;font-family:var(--d-font);font-size:19px;font-weight:700;letter-spacing:-.01em}
+  .dlg p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+  .dlg ul{margin:12px 0 0;padding:12px 14px 12px 32px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    color:var(--text);font-size:13.5px;line-height:1.7}
+  .dlg .field{margin:16px 0 0}
+  .dlg .stop{margin-top:12px;background:var(--amber-soft);color:#f6d29a;border-radius:12px;padding:10px 12px;font-size:13.5px}
+  .dlg-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+  .dlg-acts .btn{min-width:110px}
+  .btn.solid-danger{background:var(--red);color:#2a0805} .btn.solid-danger:hover{background:#ff958e}
+  @keyframes dlgfade{from{opacity:0}} @keyframes dlgpop{from{opacity:0;transform:translateY(8px) scale(.97)}}
+  @media(prefers-reduced-motion:reduce){ .dlg-scrim,.dlg{animation:none} }
 </style>
 </head>
 <body>
@@ -899,9 +920,9 @@ const UI = {
     ["auth-dot","rail-dot"].forEach(id=>{ const d=document.getElementById(id);
       d.className="dot"+(state?" "+state:""); });
   },
-  editApi(){
-    const cur=State.base;
-    const v=prompt("API base URL (include /api)\n\nExamples:\n  http://localhost:8000/api\n  http://10.0.2.2:8000/api\n  http://192.168.1.20:8000/api", cur);
+  async editApi(){
+    const v=await Ask.input({title:"Server address",icon:"⚙",label:"API address, ending in /api",value:State.base,ok:"Save",
+      text:"Only change this if you run your own innTruck server, e.g. http://192.168.1.20:8000/api"});
     if(v && v.trim()){ State.base=v.trim().replace(/\/$/,""); saveSession(); UI.setApiChips(); UI.ping(); }
   },
   async ping(){
@@ -1169,7 +1190,7 @@ Views._openBids = async function(loadId,btn){
   if(btn){ btn.disabled=false; btn.textContent="View bids"; }
 };
 Views._cancelLoad = async function(loadId,btn){
-  if(!confirm("Cancel load #"+loadId+"? Drivers will no longer be able to bid on it.")) return;
+  if(!await Ask.confirm({title:"Cancel load #"+loadId+"?",text:"Drivers will no longer be able to send offers on it.",ok:"Cancel load",cancel:"Keep it",tone:"danger"})) return;
   if(btn){ btn.disabled=true; btn.textContent="Cancelling…"; }
   try{ await API.patch("/loads/"+loadId+"/cancel/",{}); toast("Load #"+loadId+" cancelled.","ok"); Router.go(State.view); }
   catch(ex){ toast(ex.message,"bad"); if(btn){ btn.disabled=false; btn.textContent="Cancel"; } }
@@ -1283,7 +1304,7 @@ const Vehicles = {
   },
 
   async toggle(id,on,btn){
-    if(!on && !confirm("Deactivate this vehicle? The driver can no longer use it on bids.")) return;
+    if(!on && !await Ask.confirm({title:"Deactivate this truck?",text:"The driver can't use it for offers until you activate it again.",ok:"Deactivate",tone:"warn"})) return;
     if(btn) btn.disabled=true;
     try{ await API.patch("/vehicles/"+id+"/",{is_active:on}); toast("Vehicle "+(on?"activated":"deactivated")+".","ok"); Vehicles.load(); }
     catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; }
@@ -1403,10 +1424,10 @@ const Payments = {
         '<button class="btn ghost sm" '+(d.next?'':'disabled')+' onclick="Payments.go('+(st.page+1)+')">Next →</button></div></div>';
   },
   async settle(id,act,btn){
-    const msg=act==="release"
-      ? "Release this payment to the driver? Use this when the delivery is done but the shipper hasn't confirmed. Both parties are notified."
-      : "Refund this payment to the shipper? Use this for a cancelled or disputed trip. Both parties are notified.";
-    if(!confirm(msg)) return;
+    const ok=await Ask.confirm(act==="release"
+      ? {title:"Release payment to the driver?",text:"Use this when the delivery is done but the shipper hasn't confirmed. Both of them are told.",ok:"Release payment",icon:"$"}
+      : {title:"Refund the shipper?",text:"Use this for a cancelled or disputed trip. Both of them are told.",ok:"Refund",tone:"warn"});
+    if(!ok) return;
     if(btn) btn.disabled=true;
     try{ await API.post("/admin/payments/"+id+"/"+act+"/",{}); toast("Payment "+(act==="release"?"released":"refunded")+".","ok"); Payments.summary(); Payments.load(); }
     catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; }
@@ -1635,7 +1656,7 @@ const Announce = {
     const err=document.getElementById("ann-err"), btn=document.getElementById("ann-send"); err.textContent="";
     if(!title||!message){ err.textContent="Enter a title and a message."; return; }
     const who=(AUDIENCES.find(([k])=>k===Announce._aud)||[0,""])[1].toLowerCase();
-    if(!confirm("Send this to "+who+"? It goes out as a push notification right away and can't be recalled.")) return;
+    if(!await Ask.confirm({title:"Send to "+who+"?",text:"It goes out as a notification straight away and can't be taken back.",ok:"Send now",icon:"✉"})) return;
     btn.disabled=true;
     try{
       const a=await API.post("/admin/announcements/",{title,message,audience:Announce._aud});
@@ -1684,7 +1705,7 @@ const Reviews = {
         '<button class="btn ghost sm" '+(d.next?'':'disabled')+' onclick="Reviews.go('+(st.page+1)+')">Next →</button></div></div>';
   },
   async remove(id,btn){
-    if(!confirm("Remove this review? The person's star rating is recalculated without it. This can't be undone.")) return;
+    if(!await Ask.confirm({title:"Remove this review?",text:"Their star rating is worked out again without it. This can't be undone.",ok:"Remove review",tone:"danger"})) return;
     btn.disabled=true;
     try{ await API.del("/admin/ratings/"+id+"/"); toast("Review removed.","ok"); Reviews.load(); }
     catch(ex){ toast(ex.message,"bad"); btn.disabled=false; }
@@ -1730,7 +1751,7 @@ const AppSettings = {
 /* ---------------- Bids ---------------- */
 const Bids = {
   async accept(bidId,btn){
-    if(!confirm("Accept this bid? This creates a trip, opens escrow, and rejects the other bids.")) return;
+    if(!await Ask.confirm({title:"Accept this offer?",text:"This creates a trip, holds the payment in escrow and turns down the other offers.",ok:"Accept offer",icon:"✓"})) return;
     btn.disabled=true; btn.textContent="Accepting…";
     try{
       const trip=await API.post("/bids/"+bidId+"/accept/");
@@ -2021,6 +2042,7 @@ const Verify = {
     el.innerHTML='<button class="btn" id="v-approve" disabled onclick="Verify.approve(this)">'+(r.status==="approved"?"Approved ✓":"✓ Yes, this is them. Approve")+'</button>'+
       '<div class="two"><button class="btn ghost" onclick="Messaging.startWith('+Number(r.user_id)+')">✉ Message</button>'+
       '<button class="btn danger" onclick="Verify.rejectForm()">'+(r.status==="approved"?"Take back approval":"Send back")+'</button></div>'+
+      '<button class="btn ghost sm" style="color:var(--muted)" onclick="People.remove('+Number(r.user_id)+',this)">Delete this account</button>'+
       '<div class="ai-fine" id="v-why" style="margin:0;text-align:center"></div>';
     Verify.checks();
   },
@@ -2066,7 +2088,8 @@ const Verify = {
 
   async approve(btn){
     const r=Verify.rec; if(!r) return;
-    if(!confirm("Approve "+(r.full_name||r.username)+"? They will be able to "+(r.needs_vehicle?"see loads and send offers":"post loads")+" right away.")) return;
+    if(!await Ask.confirm({title:"Approve "+(r.full_name||r.username)+"?",icon:"✓",ok:"Approve",
+      text:"They can "+(r.needs_vehicle?"see loads and send offers":"post loads")+" straight away, and we'll email them."})) return;
     btn.disabled=true;
     try{
       await API.post("/admin/verifications/"+r.user_id+"/approve/",{});
@@ -2165,7 +2188,8 @@ const People = {
         (me?'':(u.is_active===false
           ? '<button class="btn ghost tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_active\',true,this)">Reactivate</button>'
           : '<button class="btn danger tiny" onclick="event.stopPropagation();People.set('+u.id+',\'is_active\',false,this)">Suspend</button>'))+
-        '<button class="btn ghost tiny" onclick="event.stopPropagation();People.form(\''+st.kind+'\','+u.id+')">Edit</button>';
+        '<button class="btn ghost tiny" onclick="event.stopPropagation();People.form(\''+st.kind+'\','+u.id+')">Edit</button>'+
+        (me?'':'<button class="btn ghost tiny" title="Delete account" aria-label="Delete '+esc(personName(u))+'" onclick="event.stopPropagation();People.remove('+u.id+',this)">🗑</button>');
       return '<tr onclick="People.detail('+u.id+')">'+
         '<td><div class="who">'+avatar(u)+'<div style="min-width:0"><div class="nm">'+esc(personName(u))+(me?' <span class="pill grey">You</span>':'')+'</div>'+
           '<div class="sub mono">@'+esc(u.username)+'</div></div></div></td>'+
@@ -2188,7 +2212,8 @@ const People = {
   async set(id,field,value,btn){
     const u=People.cache[id]||{}, nm=personName(u)||("#"+id);
     if(field==="is_active" && value===false &&
-       !confirm("Suspend "+nm+"? They won't be able to sign in until you reactivate them. Their loads and trips are kept."))
+       !await Ask.confirm({title:"Suspend "+nm+"?",tone:"warn",ok:"Suspend",
+         text:"They can't sign in until you reactivate them. Their loads and trips are kept."}))
       return;
     if(btn) btn.disabled=true;
     try{
@@ -2199,6 +2224,32 @@ const People = {
       if(People._modalOpen()) People.detail(id,true);
       if(PEOPLE[State.view]) People.load(); else if(State.view==="overview") Views.overview();
     }catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; }
+  },
+
+  async remove(id,btn){
+    if(btn) btn.disabled=true;
+    if(!People.cache[id]){ try{ People.cache[id]=await API.get("/admin/users/"+id+"/"); }catch(_){} }
+    const u=People.cache[id]||{}, nm=personName(u)||("#"+id);
+    let info;
+    try{ info=await API.get("/admin/users/"+id+"/deletion/"); }
+    catch(ex){ toast(ex.message,"bad"); if(btn) btn.disabled=false; return; }
+    if(btn) btn.disabled=false;
+    if(info.blocked) return Ask.confirm({title:"Can't delete "+nm+" yet",tone:"warn",stop:info.blocked});
+    const n=(k,one,many)=>info[k]?info[k]+" "+(info[k]===1?one:many):null;
+    const list=[n("loads","load","loads"),n("trips","trip (for both people on it)","trips (for both people on each)"),
+      n("payments","payment record","payment records"),n("vehicles","truck","trucks"),n("ratings","rating","ratings")].filter(Boolean);
+    const ok=await Ask.confirm({title:"Delete "+nm+" for good?",tone:"danger",ok:"Delete account",type:"DELETE",
+      text:"Their account, photos and documents are removed and can't be brought back."+
+        (list.length?" These go with it:":"")+(list.length?"":" If you might need their history, suspend them instead."),
+      list:list.length?list.concat(["Tip: suspend them instead to keep their history."]):[]});
+    if(!ok) return;
+    try{
+      await API.del("/admin/users/"+id+"/");
+      delete People.cache[id];
+      toast(nm+" was deleted.","ok");
+      Modal.close(); Views.refreshPendingCounts(); Verify.refreshCount();
+      if(PEOPLE[State.view]) People.load(); else if(State.view==="overview") Views.overview(); else if(State.view.startsWith("verify")) Verify.open();
+    }catch(ex){ toast(ex.message,"bad"); }
   },
 
   _modalOpen(){ return document.getElementById("modal-scrim").classList.contains("show"); },
@@ -2230,7 +2281,8 @@ const People = {
         ? '<button class="btn ghost" onclick="People.set('+u.id+',\'is_active\',true,this)">Reactivate</button>'
         : '<button class="btn danger" onclick="People.set('+u.id+',\'is_active\',false,this)">Suspend</button>'))+
       '<button class="btn ghost" onclick="People.form(\''+kind+'\','+u.id+')">Edit details</button>'+
-      (kind!=="admins"?'<button class="btn" onclick="Messaging.startWith('+u.id+')">✉ Send message</button>':'');
+      (kind!=="admins"?'<button class="btn" onclick="Messaging.startWith('+u.id+')">✉ Send message</button>':'')+
+      (me?'':'<button class="btn danger" style="margin-left:auto" onclick="People.remove('+u.id+',this)">Delete account</button>');
     Modal.open(
       '<div class="m-head"><div class="who">'+avatar(u)+'<div><h3>'+esc(personName(u))+'</h3>'+
         '<div style="margin-top:4px">'+personStatus(u)+'</div></div></div>'+
@@ -2693,6 +2745,49 @@ function normPt(p){
   if(typeof p==="string"&&p.includes(",")){ const m=p.split(",").map(Number); if(m.length>=2&&!m.some(isNaN)) return [m[0],m[1]]; }
   return null;
 }
+/* ---------------- Dialogs ----------------
+   Ask.confirm({title, text, list, ok, tone, type}) -> Promise<bool>
+   Ask.input({title, text, value, ok}) -> Promise<string|null>
+   tone: "danger" | "warn" | ""; type: a word the admin must type to confirm. */
+const Ask = {
+  _open(o, withInput){
+    return new Promise(done=>{
+      const back=document.activeElement;
+      const icon={danger:"!",warn:"!"}[o.tone]||o.icon||"?";
+      const sc=document.createElement("div"); sc.className="dlg-scrim";
+      sc.innerHTML='<div class="dlg '+(o.tone||"")+'" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-p">'+
+        '<div class="dlg-ic" aria-hidden="true">'+esc(icon)+'</div><h3 id="dlg-t">'+esc(o.title)+'</h3>'+
+        (o.text?'<p id="dlg-p">'+esc(o.text)+'</p>':'')+
+        (o.list&&o.list.length?'<ul>'+o.list.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'')+
+        (o.stop?'<div class="stop">'+esc(o.stop)+'</div>':'')+
+        (withInput||o.type?'<div class="field"><label for="dlg-in">'+esc(o.type?'Type '+o.type+' to confirm':(o.label||""))+'</label>'+
+          '<input id="dlg-in" autocomplete="off" value="'+esc(o.value||"")+'"></div>':'')+
+        '<div class="dlg-acts">'+(o.stop?'':'<button class="btn ghost" data-a="no">'+esc(o.cancel||"Cancel")+'</button>')+
+          '<button class="btn '+(o.tone==="danger"?"solid-danger":"")+'" data-a="yes">'+esc(o.stop?"OK":(o.ok||"OK"))+'</button></div></div>';
+      const inp=sc.querySelector("#dlg-in"), yes=sc.querySelector('[data-a="yes"]');
+      const ready=()=>!o.type||(inp.value.trim().toLowerCase()===String(o.type).toLowerCase());
+      if(o.type){ yes.disabled=true; inp.oninput=()=>{ yes.disabled=!ready(); }; }
+      const finish=v=>{ document.removeEventListener("keydown",keys,true); sc.remove(); if(back&&back.focus) back.focus(); done(v); };
+      const answer=ok=>{ if(o.stop) return finish(withInput?null:false);
+        if(ok&&!ready()) return; finish(withInput?(ok?inp.value:null):ok); };
+      const keys=e=>{
+        if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); answer(false); }
+        else if(e.key==="Enter"&&(inp?document.activeElement===inp:true)){ e.preventDefault(); e.stopPropagation(); answer(true); }
+        else if(e.key==="Tab"){ // keep focus inside
+          const f=[...sc.querySelectorAll("button:not(:disabled),input")]; if(!f.length) return;
+          const i=f.indexOf(document.activeElement), n=e.shiftKey?(i<=0?f.length-1:i-1):(i===f.length-1?0:i+1);
+          e.preventDefault(); f[n].focus(); }
+      };
+      sc.addEventListener("click",e=>{ const a=e.target.closest("[data-a]"); if(a) answer(a.dataset.a==="yes"); else if(e.target===sc) answer(false); });
+      document.addEventListener("keydown",keys,true);
+      document.body.appendChild(sc);
+      (inp||sc.querySelector('[data-a="no"]')||yes).focus(); if(inp) inp.select();
+    });
+  },
+  confirm(o){ return Ask._open(o,false); },
+  input(o){ return Ask._open(o,true); },
+};
+
 function tm(l,v){ return '<div class="tm"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div>'; }
 
 /* ---------------- Boot ---------------- */
