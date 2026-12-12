@@ -109,7 +109,12 @@ class ContactsView(APIView):
 
 		contacts = sorted(
 			contact_map.values(),
-			key=lambda item: item["last_activity_at"] or item["user"]["id"],
+			# Most recent first; people never talked to (a chat with no
+			# messages yet) after them. Mixing dates and ids here crashed.
+			key=lambda item: (
+				item["last_activity_at"] is not None,
+				item["last_activity_at"].timestamp() if item["last_activity_at"] else item["user"]["id"],
+			),
 			reverse=True,
 		)
 
