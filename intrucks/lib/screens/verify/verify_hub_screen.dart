@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/id_number.dart';
 import '../../core/theme.dart';
 import '../../core/verification_api.dart';
 import '../../providers/auth_provider.dart';
@@ -26,6 +27,7 @@ class _VerifyHubScreenState extends State<VerifyHubScreen>
   final _api = VerificationApi.instance;
   String? _error;
   bool _sending = false;
+  bool _toldWhatToPrepare = false;
 
   Timer? _poll;
 
@@ -78,6 +80,14 @@ class _VerifyHubScreenState extends State<VerifyHubScreen>
     try {
       final r = await _api.load();
       if (!r.editable && mounted) context.read<AuthProvider>().refreshMe();
+      // Signed in but nothing sent yet: say so, and what to have at hand.
+      if (r.status == 'not_submitted' && !_toldWhatToPrepare && mounted) {
+        _toldWhatToPrepare = true;
+        final isDriver = context.read<AuthProvider>().user?.isDriver ?? false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) showGetReady(context, isDriver: isDriver);
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _api.errorOf(e, 'Could not load. Check your connection.'));
     }
@@ -580,4 +590,105 @@ class _FirstCheck extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shown when someone who isn't verified yet signs in: why they can't use the
+/// app yet, and what to have ready so the steps go quickly.
+Future<void> showGetReady(BuildContext context, {required bool isDriver}) {
+  final items = <(IconData, String, String)>[
+    (Icons.badge_rounded, 'Your national ID card',
+        'You will photograph both sides and type the number like $zimIdExample.'),
+    (Icons.face_retouching_natural_rounded, 'Good light for a face scan',
+        'Five quick photos of your face. Take off hats and dark glasses.'),
+    if (isDriver)
+      (Icons.credit_card_rounded, 'Your driver\'s licence',
+          'Both sides, plus its number, class and expiry date.'),
+    if (isDriver)
+      (Icons.local_shipping_rounded, 'Your truck',
+          'Photos of the front, back, both sides, cab, number plate and registration book.'),
+    (Icons.contact_phone_rounded, 'A next of kin',
+        'The name and phone number of someone we can call in an emergency.'),
+  ];
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: AppTheme.surface(context),
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.hourglass_top_rounded, color: AppTheme.amber, size: 28),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Your account isn\'t verified yet',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isDriver
+                    ? 'Before you can take jobs, we need to check who you are. Have these ready and it takes about 10 minutes:'
+                    : 'Before you can post loads, we need to check who you are. Have these ready and it takes about 10 minutes:',
+                style: TextStyle(height: 1.4, color: AppTheme.secondaryText(ctx)),
+              ),
+              const SizedBox(height: 16),
+              for (final (icon, title, body) in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: AppTheme.lime.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(icon, color: AppTheme.lime, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                            const SizedBox(height: 2),
+                            Text(body,
+                                style: TextStyle(height: 1.35, fontSize: 13.5, color: AppTheme.secondaryText(ctx))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Text(
+                isDriver
+                    ? 'When you send everything, our team checks it and you are told as soon as you are approved.'
+                    : 'When you send everything, it is checked straight away. If all is clear, you are approved in a minute or two.',
+                style: TextStyle(height: 1.4, fontSize: 13, color: AppTheme.secondaryText(ctx)),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('I\'m ready', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

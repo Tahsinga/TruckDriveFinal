@@ -292,6 +292,24 @@ class AiCheckTests(VerificationBase):
         rec = self.client.get(f"/api/admin/verifications/{self.driver.id}/").data
         self.assertEqual(rec["status"], "approved")
 
+    def test_id_numbers_are_written_one_way(self):
+        from accounts.id_numbers import tidy_id_number
+        for typed in ("58-2007337 V 67 CIT M", "582007337v67", "58 2007337 V 67", "58-2007337V67"):
+            self.assertEqual(tidy_id_number(typed), "58-2007337V67", typed)
+        for other in ("FN123456", "8001015009087", ""):
+            self.assertEqual(tidy_id_number(other), other)
+        self.client.force_authenticate(self.driver)
+        res = self.client.patch("/api/verification/", {"national_id_number": "58 2007337 v 67"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(User.objects.get(pk=self.driver.pk).national_id_number, "58-2007337V67")
+        self.client.force_authenticate(self.admin)
+        res = self.client.patch(f"/api/admin/verifications/{self.driver.id}/",
+                                {"national_id_number": "58-2007337 V 67 CIT M"}, format="json")
+        self.assertEqual(res.data["details"]["national_id_number"], "58-2007337V67")
+        # Either way of writing it matches what the card shows.
+        from verification.ai_check import _same_number
+        self.assertTrue(_same_number("58-2007337V67", "58-2007337 V 67 CIT M"))
+
     def test_number_with_extra_print_still_matches(self):
         from verification.ai_check import _same_number
         self.assertTrue(_same_number("582007337V67", "58-2007337 V 67 CIT M"))

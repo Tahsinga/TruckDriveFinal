@@ -2355,7 +2355,7 @@ const People = {
         '<div class="grid2">'+inp("first_name","First name",{req:true})+inp("last_name","Last name",{req:true})+'</div>'+
         contact+inp("company_name","Company name",{ph:"For fleet owners"})+
         '<div class="form-sec">Documents</div>'+
-        '<div class="grid2">'+inp("national_id_number","National ID number",{ph:"63-123456A78"})+file("national_id_image","National ID photo")+'</div>'+
+        '<div class="grid2">'+inp("national_id_number","National ID number",{ph:"58-2007337V67"})+file("national_id_image","National ID photo")+'</div>'+
         '<div class="grid2">'+inp("license_number","Licence number")+inp("license_expiry","Licence expiry",{type:"date"})+'</div>'+
         (vd?'<div class="grid2">'+vin("license_class","Licence class",{ph:"e.g. 2 or 4"})+vin("years_driving","Years driving",{type:"number"})+'</div>':'')+
         file("license_image","Licence photo")+
@@ -2366,7 +2366,7 @@ const People = {
         '<div class="grid2">'+inp("first_name","Contact first name")+inp("last_name","Contact last name")+'</div>'+
         contact+
         (vd?'<div class="grid2">'+vin("company_reg_number","Company registration number")+vin("company_address","Company address")+'</div>'+
-          inp("national_id_number","National ID number",{ph:"63-123456A78"}):'')+
+          inp("national_id_number","National ID number",{ph:"58-2007337V67"}):'')+
         personal+kin+login+verified;
     }else{
       body = '<div class="form-sec">Administrator</div>'+

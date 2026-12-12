@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/id_number.dart';
 import '../../core/theme.dart';
 import '../../core/verification_api.dart';
 import '../../providers/auth_provider.dart';
@@ -123,7 +125,13 @@ class _VerifyDetailsScreenState extends State<VerifyDetailsScreen> {
               _date('date_of_birth', 'Date of birth', editable, future: false),
               _chips('gender', 'Gender', _genders, editable, required: false),
               _field('national_id_number', 'National ID number', editable, required: true,
-                  icon: Icons.badge_rounded, caps: TextCapitalization.characters),
+                  icon: Icons.badge_rounded, caps: TextCapitalization.characters,
+                  hint: zimIdExample,
+                  helper: 'Write it like $zimIdExample: no spaces, and leave out CIT or any letters after it.',
+                  formatters: [ZimIdFormatter(active: () => isZimbabwe(_ctl('country').text))],
+                  check: (t) => isZimbabwe(_ctl('country').text) && !zimIdPattern.hasMatch(t)
+                      ? 'Write it like $zimIdExample'
+                      : null),
               _field('phone', 'Phone number', editable, required: true,
                   icon: Icons.phone_rounded, keyboard: TextInputType.phone, phone: true),
               const VerifySection('Where you live'),
@@ -184,6 +192,10 @@ class _VerifyDetailsScreenState extends State<VerifyDetailsScreen> {
     TextInputType? keyboard,
     TextCapitalization caps = TextCapitalization.none,
     bool phone = false,
+    String? hint,
+    String? helper,
+    List<TextInputFormatter>? formatters,
+    String? Function(String text)? check,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -192,9 +204,13 @@ class _VerifyDetailsScreenState extends State<VerifyDetailsScreen> {
         enabled: editable,
         keyboardType: keyboard,
         textCapitalization: caps,
+        inputFormatters: formatters,
         onChanged: key == 'company_name' ? (_) => setState(() {}) : null,
         decoration: InputDecoration(
           labelText: label,
+          hintText: hint,
+          helperText: helper,
+          helperMaxLines: 3,
           prefixIcon: icon == null ? null : Icon(icon),
         ),
         validator: (v) {
@@ -203,6 +219,7 @@ class _VerifyDetailsScreenState extends State<VerifyDetailsScreen> {
           if (phone && t.isNotEmpty && t.replaceAll(RegExp(r'[^0-9]'), '').length < 9) {
             return 'Enter a full phone number';
           }
+          if (check != null && t.isNotEmpty) return check(t);
           return null;
         },
       ),

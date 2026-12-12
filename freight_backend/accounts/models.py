@@ -74,6 +74,8 @@ class User(AbstractUser):
         return f"{self.username} ({self.role})"
 
     def save(self, *args, **kwargs):
+        from .id_numbers import tidy_id_number
+        self.national_id_number = tidy_id_number(self.national_id_number)
         # Every admin check in the API looks at `role == "admin"`, so a
         # superuser made with `manage.py createsuperuser` (which would
         # otherwise default to "shipper") must carry the admin role too.
