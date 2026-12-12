@@ -234,16 +234,17 @@ class AiCheckTests(VerificationBase):
             res = self.client.post(f"/api/admin/verifications/{self.driver.id}/ai-check/")
         return res, post
 
-    def test_result_advises_but_never_approves(self):
+    def test_clear_pass_approves(self):
         self.fill_driver()
         self.client.post("/api/verification/submit/")
         self.client.force_authenticate(self.admin)
         res, post = self.check(return_value=self.reply())
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.data["ai_check"]["overall"], "good", res.data["ai_check"])
-        self.assertFalse(res.data["ai_check"]["stale"])
-        self.assertEqual(res.data["status"], "pending")
-        self.assertFalse(User.objects.get(pk=self.driver.pk).is_verified)
+        self.assertEqual(res.data["status"], "approved")
+        self.assertTrue(User.objects.get(pk=self.driver.pk).is_verified)
+        self.assertIn("Approved automatically", res.data["admin_notes"])
+        self.assertIn("approved", mail.outbox[-1].subject)
         # Nothing the person typed goes to Google.
         body = post.call_args[0][1].decode()
         for secret in ("Moyo", "63-123456", "+263771234567", "ABC123", "1990-04-02"):
@@ -251,6 +252,20 @@ class AiCheckTests(VerificationBase):
         # The person never sees it.
         self.client.force_authenticate(self.driver)
         self.assertNotIn("ai_check", self.client.get("/api/verification/").data)
+
+    def test_number_with_extra_print_still_matches(self):
+        from verification.ai_check import _same_number
+        self.assertTrue(_same_number("582007337V67", "58-2007337 V 67 CIT M"))
+        self.assertFalse(_same_number("582007337V67", "58-2007337 V 61"))
+        self.assertFalse(_same_number("", "58"))
+
+    @override_settings(AI_AUTO_APPROVE=False)
+    def test_auto_approve_can_be_switched_off(self):
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        self.client.force_authenticate(self.admin)
+        res, _ = self.check(return_value=self.reply())
+        self.assertEqual(res.data["status"], "pending")
 
     def test_mismatch_and_stale(self):
         truck = self.fill_driver()
@@ -325,12 +340,12 @@ class AutoCheckTests(VerificationBase):
         self.fill_shipper()
         res = self.submit(mock.Mock(return_value=self.reply()))
         self.assertEqual(res.data["ai_feedback"]["state"], "checking")
+        self.client.force_authenticate(User.objects.get(pk=self.shipper.pk))  # as the next request would
         rec = self.client.get("/api/verification/").data
-        self.assertEqual(rec["ai_feedback"], {"state": "good", "items": []})
-        self.assertEqual(rec["status"], "pending")  # an admin still has to approve
-        self.assertFalse(User.objects.get(pk=self.shipper.pk).is_verified)
+        self.assertEqual(rec["status"], "approved")  # a clear pass approves at once
+        self.assertTrue(User.objects.get(pk=self.shipper.pk).is_verified)
         self.assertEqual(mail.outbox[-1].to, ["shp@example.com"])
-        self.assertIn("look good", mail.outbox[-1].subject)
+        self.assertIn("approved", mail.outbox[-1].subject)
         self.assertEqual(self.client.post("/api/verification/fix/").status_code, 409)
 
     def test_problem_can_be_fixed_and_sent_again(self):
@@ -344,8 +359,9 @@ class AutoCheckTests(VerificationBase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["status"], "rejected")
         self.assertTrue(res.data["can_submit"])
-        self.submit(mock.Mock(return_value=self.reply()))
-        self.assertEqual(self.client.get("/api/verification/").data["ai_feedback"]["state"], "good")
+        self.submit(mock.Mock(return_value=self.reply()))  # fixed: now a clear pass
+        self.client.force_authenticate(User.objects.get(pk=self.shipper.pk))
+        self.assertEqual(self.client.get("/api/verification/").data["status"], "approved")
 
     def test_ai_down_changes_nothing(self):
         self.fill_shipper()

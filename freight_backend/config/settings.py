@@ -275,6 +275,8 @@ REQUIRE_VERIFICATION = _env_bool("REQUIRE_VERIFICATION", "test" not in sys.argv)
 # AI first look at verification photos. The key lives only in the server's .env;
 # without one the console simply doesn't offer the check. Models are tried in order.
 GEMINI_API_KEY = _env_str("GEMINI_API_KEY")
+# A clear pass from the AI check approves the account without waiting for an admin.
+AI_AUTO_APPROVE = _env_bool("AI_AUTO_APPROVE", True)
 GEMINI_MODELS = [m.strip() for m in _env_str(
     "GEMINI_MODELS", "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-flash-lite-latest"
 ).split(",") if m.strip()]

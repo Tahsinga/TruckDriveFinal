@@ -329,7 +329,33 @@ class AdminAiCheckView(APIView):
             ai_check.run(user, verification)
         except ai_check.AiCheckError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        user.refresh_from_db()  # a clear pass may have approved them
+        verification.refresh_from_db()
         return Response(build_record(user, verification, include_admin=True))
+
+
+def approve(user, verification, by):
+    """Approve an account. by=None means the AI check approved it."""
+    with transaction.atomic():
+        verification.status = Verification.Status.APPROVED
+        verification.reviewed_at = timezone.now()
+        verification.reviewed_by = by
+        verification.rejection_reason = ""
+        if by is None:
+            note = f"Approved automatically on {timezone.localtime():%d %b %Y %H:%M}: the AI check found no problems."
+            verification.admin_notes = (verification.admin_notes + "\n" + note).strip()
+        verification.save()
+        if not user.is_verified:
+            user.is_verified = True
+            user.save()
+    send_user_notification(
+        user,
+        title="You're verified",
+        message="Your account has been approved. You can now use everything on innTruck.",
+        notification_type=Notification.NotificationType.SYSTEM,
+        data={"type": "verification", "status": "approved"},
+    )
+    emails.send_verification_approved(user)
 
 
 class AdminApproveView(APIView):
@@ -338,23 +364,7 @@ class AdminApproveView(APIView):
     def post(self, request, user_id):
         user = get_object_or_404(User, pk=user_id)
         verification = _record_for(user)
-        with transaction.atomic():
-            verification.status = Verification.Status.APPROVED
-            verification.reviewed_at = timezone.now()
-            verification.reviewed_by = request.user
-            verification.rejection_reason = ""
-            verification.save()
-            if not user.is_verified:
-                user.is_verified = True
-                user.save()
-        send_user_notification(
-            user,
-            title="You're verified",
-            message="Your account has been approved. You can now use everything on innTruck.",
-            notification_type=Notification.NotificationType.SYSTEM,
-            data={"type": "verification", "status": "approved"},
-        )
-        emails.send_verification_approved(user)
+        approve(user, verification, by=request.user)
         return Response(build_record(user, verification, include_admin=True))
 
 

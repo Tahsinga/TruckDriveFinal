@@ -1,8 +1,10 @@
 """A first look at someone's photos by Google Gemini, to speed up the admin.
 
-It only advises: nothing here approves or rejects anyone. A shipper's photos are
-checked as soon as they're submitted, and the shipper is told what to fix. A
-driver's photos go to Google only when an admin asks for a check. Gemini gets the photos and nothing the
+A clear pass (every check passes and everything typed matches what's printed)
+approves the account straight away, if settings.AI_AUTO_APPROVE is on. Anything
+less is left to the admin. A shipper's photos are checked as soon as they're
+submitted, and the shipper is told what to fix. A driver's photos go to Google
+only when an admin asks for a check. Gemini gets the photos and nothing the
 person typed; it reports what it can read, and the comparing is done here.
 """
 import base64
@@ -224,6 +226,13 @@ def _same(a, b):
     return _flat(a) == _flat(b) != ""
 
 
+def _same_number(typed, read):
+    """ID and licence numbers: some cards print more after the number (e.g.
+    "58-2007337 V 67 CIT M"), so the typed number may be the start of it."""
+    a, b = _flat(typed), _flat(read)
+    return bool(a) and (a == b or (len(a) >= 6 and (b.startswith(a) or a.startswith(b) and len(b) >= 6)))
+
+
 def _same_name(typed, read):
     words = _words(typed)
     return bool(words) and words <= _words(read)
@@ -233,13 +242,13 @@ def _comparisons(user, verification, read, plates, trucks):
     name = user.get_full_name()
     rows = [
         _compare("Name on ID", name, read.get("id_name"), _same_name),
-        _compare("ID number", user.national_id_number, read.get("id_number"), _same),
+        _compare("ID number", user.national_id_number, read.get("id_number"), _same_number),
         _compare("Date of birth", verification.date_of_birth, read.get("id_date_of_birth"), _same),
     ]
     if user.is_driver:
         rows += [
             _compare("Name on licence", name, read.get("license_name"), _same_name),
-            _compare("Licence number", user.license_number, read.get("license_number"), _same),
+            _compare("Licence number", user.license_number, read.get("license_number"), _same_number),
             _compare("Licence expiry", user.license_expiry, read.get("license_expiry"), _same),
         ]
         for n, truck in enumerate(trucks, 1):
@@ -312,6 +321,20 @@ def run(user, verification):
     Verification.objects.filter(pk=verification.pk).filter(
         Q(ai_checked_at__isnull=True) | Q(ai_checked_at__lte=asked_at)
     ).update(ai_check=verification.ai_check, ai_checked_at=asked_at)
+    if verification.ai_check["overall"] == "good":
+        _approve_if_waiting(user)
+
+
+def _approve_if_waiting(user):
+    """A clear pass approves someone who is waiting, as an admin would."""
+    if not settings.AI_AUTO_APPROVE:
+        return
+    from . import rules
+    from .views import approve
+    verification = Verification.objects.get(user=user)
+    if verification.status != Verification.Status.PENDING or rules.missing(user, verification):
+        return
+    approve(user, verification, by=None)
 
 
 def saved(user, verification):

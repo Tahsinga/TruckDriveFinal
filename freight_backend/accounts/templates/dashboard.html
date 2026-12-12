@@ -1969,7 +1969,7 @@ const Verify = {
       '<section class="rv-card rv-hero"><div class="vq-face lg"'+(photo("face_front")?' data-secure="'+esc(photo("face_front"))+'"':'')+'><span>'+esc(initials(name))+'</span></div>'+
         '<div style="min-width:0"><div class="nm">'+esc(name)+'</div><div class="row-s">'+esc(titleCase(r.role))+' · @'+esc(r.username)+
           (r.submitted_at?' · sent '+esc(timeAgo(r.submitted_at)):"")+'</div>'+vpill(r.status)+
-          (r.reviewed_by?' <span class="row-s">by '+esc(r.reviewed_by)+', '+esc(timeAgo(r.reviewed_at))+'</span>':'')+'</div></section>'+
+          (r.reviewed_by?' <span class="row-s">by '+esc(r.reviewed_by)+', '+esc(timeAgo(r.reviewed_at))+'</span>':(r.status==="approved"&&r.reviewed_at?' <span class="row-s">by the AI check, '+esc(timeAgo(r.reviewed_at))+'</span>':''))+'</div></section>'+
       ((r.missing||[]).length&&r.status!=="approved"?'<div class="vwarn"><b>Still missing:</b> '+r.missing.map(esc).join(" · ")+'</div>':"")+
       (r.status==="rejected"&&r.rejection_reason?'<div class="vwarn red"><b>Sent back:</b> '+esc(r.rejection_reason)+'</div>':"")+
       card("Face and ID","Compare the face with the ID. Click any photo to make it bigger.",person)+
@@ -2001,7 +2001,9 @@ const Verify = {
       setTimeout(async()=>{
         const here=()=>turn===Verify._turn&&State.view==="verify-review"&&Verify.rec===r;
         if(!here()) return;
-        try{ const n=await API.get("/admin/verifications/"+r.user_id+"/"); r.ai_check=n.ai_check; r.ai_feedback=n.ai_feedback; }catch(_){}
+        try{ const n=await API.get("/admin/verifications/"+r.user_id+"/");
+          if(n.status!==r.status){ Verify.refreshCount(); return Verify.review(r.user_id); }
+          r.ai_check=n.ai_check; r.ai_feedback=n.ai_feedback; }catch(_){}
         if(here()) Verify.paintAi();
       },5000);
       return;
@@ -2022,7 +2024,7 @@ const Verify = {
         : c.match===false ? item("warn",c.label,"Typed: "+esc(c.typed||"nothing")+"<br>Photo: "+esc(c.read))
         : item("unclear",c.label,"Couldn't read it. Typed: "+esc(c.typed||"nothing"))).join("")+'</div>'+
       (r.ai_available?run("Check again","ghost"):"")+
-      '<div class="ai-fine">AI can be wrong, so you make the decision. Checking sends the photos to Google.</div>';
+      '<div class="ai-fine">When every check passes, the account is approved straight away. Anything else is for you to decide. Checking sends the photos to Google.</div>';
   },
   async aiCheck(){
     const r=Verify.rec; if(!r||Verify._ai) return;
@@ -2032,6 +2034,10 @@ const Verify = {
     try{
       const n=await API.post("/admin/verifications/"+r.user_id+"/ai-check/",{});
       r.ai_check=n.ai_check;
+      if(n.status==="approved"&&r.status!=="approved"&&here()){
+        toast((r.full_name||r.username)+" passed every check and is now verified.","ok");
+        Verify._ai=false; Verify.refreshCount(); return Verify.review(r.user_id);
+      }
     }catch(ex){ error=ex.status===504||ex.status===502?"The check took too long. Try again.":ex.message; }
     if(!here()) return;
     Verify._ai=false; Verify.paintAi(error);
