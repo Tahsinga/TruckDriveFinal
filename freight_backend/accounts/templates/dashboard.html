@@ -2407,8 +2407,11 @@ const People = {
       const u = id ? await API.patch("/admin/users/"+id+"/",fd,{isForm:true})
                    : await API.post("/admin/users/",fd,{isForm:true});
       People.cache[u.id]=u;
-      if(id && Object.keys(details).length) await API.patch("/admin/verifications/"+id+"/",details);
-      toast((id?"Saved changes to ":"Created ")+personName(u)+".","ok");
+      let rec=null;
+      if(id && Object.keys(details).length) rec = await API.patch("/admin/verifications/"+id+"/",details);
+      if(rec && rec.status==="approved" && rec.reviewed_by==null && Date.now()-new Date(rec.reviewed_at)<15000)
+        toast("Saved. Everything now matches the AI check, so "+personName(u)+" is verified.","ok");
+      else toast((id?"Saved changes to ":"Created ")+personName(u)+".","ok");
       Modal.close(); Views.refreshPendingCounts();
       if(State.view==="verify-review") Verify.review(id);
       else if(State.view===kind) People.load(); else People.list(kind);

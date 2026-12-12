@@ -253,6 +253,45 @@ class AiCheckTests(VerificationBase):
         self.client.force_authenticate(self.driver)
         self.assertNotIn("ai_check", self.client.get("/api/verification/").data)
 
+    def test_correcting_a_detail_approves_at_once(self):
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        self.client.force_authenticate(self.admin)
+        url = f"/api/admin/verifications/{self.driver.id}/"
+        res, _ = self.check(return_value=self.reply(id_date_of_birth="1991-05-06"))
+        self.assertEqual(res.data["ai_check"]["overall"], "look")
+        self.assertEqual(res.data["status"], "pending")
+        # Notes alone never approve.
+        self.assertEqual(self.client.patch(url, {"admin_notes": "DOB typo"}, format="json").data["status"], "pending")
+        res = self.client.patch(url, {"date_of_birth": "1991-05-06"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data["ai_check"]["overall"], "good")
+        self.assertEqual(res.data["status"], "approved")
+        self.assertTrue(User.objects.get(pk=self.driver.pk).is_verified)
+        self.assertIn("approved", mail.outbox[-1].subject)
+
+    def test_rejected_over_a_detail_is_approved_once_corrected(self):
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        self.client.force_authenticate(self.admin)
+        url = f"/api/admin/verifications/{self.driver.id}/"
+        self.check(return_value=self.reply(id_date_of_birth="1991-05-06"))
+        self.client.post(f"{url}reject/", {"reason": "Date of birth doesn't match"}, format="json")
+        self.assertEqual(self.client.get(url).data["status"], "rejected")
+        res = self.client.patch(url, {"date_of_birth": "1991-05-06"}, format="json")
+        self.assertEqual(res.data["status"], "approved")
+        self.assertEqual(res.data["rejection_reason"], "")
+
+    def test_waiting_pass_is_approved_when_opened(self):
+        # A pass saved before an earlier fix (e.g. switched off at the time).
+        self.fill_driver()
+        self.client.post("/api/verification/submit/")
+        self.client.force_authenticate(self.admin)
+        with override_settings(AI_AUTO_APPROVE=False):
+            self.assertEqual(self.check(return_value=self.reply())[0].data["status"], "pending")
+        rec = self.client.get(f"/api/admin/verifications/{self.driver.id}/").data
+        self.assertEqual(rec["status"], "approved")
+
     def test_number_with_extra_print_still_matches(self):
         from verification.ai_check import _same_number
         self.assertTrue(_same_number("582007337V67", "58-2007337 V 67 CIT M"))

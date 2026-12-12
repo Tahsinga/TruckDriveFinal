@@ -307,7 +307,11 @@ class AdminVerificationDetailView(APIView):
 
     def get(self, request, user_id):
         user = get_object_or_404(User, pk=user_id)
-        return Response(build_record(user, _record_for(user), include_admin=True))
+        verification = _record_for(user)
+        if ai_check.approve_if_clear(user):  # a pass someone is still waiting on
+            user.refresh_from_db()
+            verification.refresh_from_db()
+        return Response(build_record(user, verification, include_admin=True))
 
     def patch(self, request, user_id):
         """The admin's private notes and/or corrections to any detail the person
@@ -332,6 +336,12 @@ class AdminVerificationDetailView(APIView):
             if user_changes:
                 user.save(update_fields=user_changes)
             verification.save()
+        details_changed = bool(user_changes) or any(f in data for f in VERIFICATION_FIELDS)
+        # A correction that makes everything match approves them at once, even
+        # if they had been turned down over that detail. Notes alone never do.
+        if details_changed and ai_check.approve_if_clear(user, also_rejected=True):
+            user.refresh_from_db()
+            verification.refresh_from_db()
         return Response(build_record(user, verification, include_admin=True))
 
 
@@ -343,7 +353,7 @@ class AdminAiCheckView(APIView):
         user = get_object_or_404(User, pk=user_id)
         verification = _record_for(user)
         try:
-            ai_check.run(user, verification)
+            ai_check.run(user, verification, also_rejected=True)
         except ai_check.AiCheckError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         user.refresh_from_db()  # a clear pass may have approved them

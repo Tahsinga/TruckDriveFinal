@@ -279,8 +279,9 @@ def _overall(checks, compared):
 
 # --- The check ----------------------------------------------------------------
 
-def run(user, verification):
-    """Check one person's photos and save the result on their record."""
+def run(user, verification, also_rejected=False):
+    """Check one person's photos and save the result on their record. A clear
+    pass approves them (also_rejected: even if an admin had turned them down)."""
     if not available():
         raise AiCheckError("The AI check isn't set up on the server yet.")
     started, asked_at = time.monotonic(), timezone.now()
@@ -325,19 +326,28 @@ def run(user, verification):
         Q(ai_checked_at__isnull=True) | Q(ai_checked_at__lte=asked_at)
     ).update(ai_check=verification.ai_check, ai_checked_at=asked_at)
     if verification.ai_check["overall"] == "good":
-        _approve_if_waiting(user)
+        approve_if_clear(user, also_rejected=also_rejected)
 
 
-def _approve_if_waiting(user):
-    """A clear pass approves someone who is waiting, as an admin would."""
+def approve_if_clear(user, also_rejected=False):
+    """Approve straight away when the latest AI result is a clear pass for what
+    was sent and what is typed now (an admin may have corrected a detail).
+    Returns True if it approved."""
     if not settings.AI_AUTO_APPROVE:
-        return
+        return False
     from . import rules
     from .views import approve
     verification = Verification.objects.get(user=user)
-    if verification.status != Verification.Status.PENDING or rules.missing(user, verification):
-        return
+    allowed = [Verification.Status.PENDING]
+    if also_rejected:
+        allowed.append(Verification.Status.REJECTED)
+    if verification.status not in allowed or rules.missing(user, verification):
+        return False
+    result = saved(user, verification)
+    if not result or result.get("stale") or result.get("overall") != "good":
+        return False
     approve(user, verification, by=None)
+    return True
 
 
 def saved(user, verification):
