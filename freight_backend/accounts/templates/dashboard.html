@@ -855,6 +855,29 @@
   .hero-art{position:relative;min-height:190px}
   .hero-art svg{position:absolute;inset:0;width:100%;height:100%}
   @media(max-width:860px){ .hero{grid-template-columns:1fr} .hero-art{min-height:150px;border-top:1px solid var(--line-2)} }
+  /* photo banners */
+  .pbanner-wrap{padding:24px 28px 0;max-width:1240px;width:100%}
+  .pbanner-wrap:not([hidden])+.content{padding-top:20px}
+  .pbanner{position:relative;height:172px;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#11140f;isolation:isolate}
+  .pbanner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.14);
+    transition:opacity .9s ease,transform 1.8s cubic-bezier(.2,.8,.2,1)}
+  .pbanner img.in{opacity:1;transform:scale(1.03);animation:kenburns 26s 1.8s ease-in-out infinite alternate}
+  @keyframes kenburns{from{transform:scale(1.03)}to{transform:scale(1.12) translate(-2%,-1%)}}
+  .pbanner::before{content:"";position:absolute;inset:0;z-index:1;
+    background:linear-gradient(90deg,rgba(11,13,10,.94) 0%,rgba(11,13,10,.78) 30%,rgba(11,13,10,.25) 62%,rgba(11,13,10,.05) 100%),
+      linear-gradient(0deg,rgba(11,13,10,.55),transparent 55%)}
+  .pbanner::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:linear-gradient(110deg,transparent 35%,rgba(215,255,158,.14) 50%,transparent 65%);transform:translateX(-120%);
+    animation:sweep 1.6s .5s ease-out forwards}
+  @keyframes sweep{to{transform:translateX(120%)}}
+  .pb-t{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;padding:24px 32px;max-width:560px}
+  .pb-t h3{margin:0;font-family:var(--d-font);font-size:29px;font-weight:800;letter-spacing:-.025em;color:#fff;line-height:1.1;animation:rise .6s .15s both}
+  .pb-t h3::before{content:"";display:block;width:36px;height:4px;border-radius:4px;background:var(--teal);margin-bottom:12px;
+    box-shadow:0 0 14px rgba(135,238,61,.6);transform-origin:left;animation:grow .7s .1s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes grow{from{transform:scaleX(0)}}
+  .pb-t p{margin:8px 0 0;color:#d5dccf;font-size:14.5px;max-width:46ch;animation:rise .6s .3s both}
+  .pbanner:hover img.in{animation-play-state:paused}
+  @media(max-width:860px){ .pbanner::before{background:linear-gradient(90deg,rgba(11,13,10,.93),rgba(11,13,10,.62))} .pbanner-wrap{padding:16px 16px 0} .pbanner{height:132px} .pb-t{padding:18px 20px} .pb-t h3{font-size:21px} .pb-t p{font-size:13px} }
   /* idle sign-out */
   .idle-ring{width:84px;height:84px;margin:4px auto 14px;position:relative}
   .idle-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
@@ -939,6 +962,7 @@
       <div><h2 id="page-title">Overview</h2><div class="sub" id="page-sub"></div></div>
       <div class="actions" id="page-actions"></div>
     </header>
+    <div class="pbanner-wrap" id="pbanner" hidden></div>
     <div class="content" id="content"></div>
   </div>
 </div>
@@ -1210,6 +1234,38 @@ const Art = {
   mount(){ const el=document.getElementById("lg-scene"); if(el&&!el.firstChild) el.innerHTML=Art.scene(); },
 };
 
+/* A photo banner at the top of the main pages (photos from Pexels, kept in
+   static/console/banners, see CREDITS.txt there). */
+const BANNERS = {
+  verify:["Trust starts here","Every driver and shipper is checked before they can move a load."],
+  drivers:["The people behind the wheel","Verified drivers, their licences and their trucks."],
+  shippers:["Goods that need to move","Farms, factories and shops sending loads across Zimbabwe."],
+  admins:["The innTruck team","Everyone who can open this console."],
+  loads:["Cargo waiting for a truck","Every load shippers have posted, from maize to machinery."],
+  bids:["Drivers name their price","Offers on open loads, as they come in."],
+  trips:["On the road","Every haul, from pickup to payment."],
+  vehicles:["The fleet","Every truck on innTruck, and who it belongs to."],
+  payments:["Money held safely","Escrow keeps the shipper's money until the load arrives."],
+  announcements:["Talk to everyone at once","News and alerts that reach every phone."],
+  reviews:["Stars from the road","What drivers and shippers say about each other."],
+  settings:["How innTruck runs","Rules and settings for the whole platform."],
+};
+const Banner = {
+  _cur:null,
+  show(view){
+    const el=document.getElementById("pbanner"); if(!el) return;
+    const b=BANNERS[view];
+    if(!b){ el.innerHTML=""; el.hidden=true; Banner._cur=null; return; }
+    if(Banner._cur===view) return;                 // same page: keep it still
+    Banner._cur=view; el.hidden=false;
+    el.innerHTML='<section class="pbanner"><img src="'+Banner.src(view)+'" alt="" decoding="async">'+
+      '<div class="pb-t"><h3>'+esc(b[0])+'</h3><p>'+esc(b[1])+'</p></div></section>';
+    const img=el.querySelector("img"), on=()=>img.classList.add("in");
+    if(img.complete&&img.naturalWidth) on(); else img.onload=on;
+  },
+  src(view){ return "/static/console/banners/"+view+".jpg"; },
+};
+
 /* Numbers on the overview count up when the page opens. */
 function countUp(root){
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1349,6 +1405,7 @@ const UI = {
     document.getElementById("page-title").textContent=title;
     document.getElementById("page-sub").textContent=sub||"";
     document.getElementById("page-actions").innerHTML=actions||"";
+    Banner.show(State.view);
   },
   content(html){ document.getElementById("content").innerHTML=html; },
   skeletons(n){ return '<div class="grid">'+Array(n||3).fill('<div class="skel"></div>').join("")+'</div>'; },
