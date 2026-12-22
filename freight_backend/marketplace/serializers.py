@@ -261,6 +261,8 @@ class TripSerializer(serializers.ModelSerializer):
     # The stars the person asking gave on this trip (null = not rated yet),
     # so the app knows whether to ask for a rating.
     my_rating = serializers.SerializerMethodField()
+    # Admins only: the stars both sides gave each other on this trip.
+    ratings = serializers.SerializerMethodField()
 
     class Meta:
         model = Trip
@@ -268,9 +270,19 @@ class TripSerializer(serializers.ModelSerializer):
             "id", "load", "load_detail", "bid", "bid_detail", "driver",
             "driver_detail", "status", "current_lat", "current_lng",
             "started_at", "delivered_at", "pod", "payment", "tracking_code",
-            "created_at", "my_rating",
+            "created_at", "my_rating", "ratings",
         )
         read_only_fields = fields
+
+    def get_ratings(self, trip):
+        request = self.context.get("request")
+        if not request or getattr(request.user, "role", "") != "admin":
+            return None
+        return [
+            {"rater": r.rater_id, "ratee": r.ratee_id, "score": r.score,
+             "comment": r.comment, "created_at": r.created_at}
+            for r in trip.ratings.all().order_by("created_at")
+        ]
 
     def get_my_rating(self, trip):
         request = self.context.get("request")

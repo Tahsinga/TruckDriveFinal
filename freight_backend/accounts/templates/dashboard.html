@@ -368,7 +368,8 @@
     .auth-card{grid-template-columns:1fr;max-width:440px}
     .auth-aside{display:none}
     .content{padding:18px 16px 60px}
-    .topbar{padding:13px 16px}
+    .topbar{padding:13px 16px;flex-wrap:wrap}
+    .topbar .actions{margin-left:0;width:100%;flex-wrap:wrap}
   }
   /* ---------- Messages (WhatsApp-style) ---------- */
   .wa{--wa-bar:#f0f2f5;--wa-green:#00a884;--wa-out:#d9fdd3;--wa-in:#ffffff;--wa-meta:#667781;
@@ -593,6 +594,33 @@
   .rv-hero .nm{font-family:var(--d-font);font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
   .rv-hero .row-s{margin:4px 0 9px}
   .rv .detail{margin-bottom:0}
+  .thead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .tstops{list-style:none;margin:0;padding:0;position:relative}
+  .tstops li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:0 0 16px;position:relative}
+  .tstops li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;border-left:2px dashed var(--line)}
+  .tstops .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--surface-2);border:2px solid var(--teal);color:var(--teal)}
+  .tstops li.down .dot{border-color:var(--amber);color:var(--amber)}
+  .tstops li.done .dot{background:var(--teal);border-color:var(--teal);color:#0a0c09}
+  .tstops .kind{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .tstops .place{font-weight:700;font-size:15.5px;margin:2px 0 2px;overflow-wrap:anywhere}
+  .tstops .sub{font-size:13px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+  .tstops .sub.note{color:var(--text);font-style:italic}
+  .tstops a,.rv-side .detail a{color:var(--teal);text-decoration:none} .tstops a:hover,.rv-side .detail a:hover{text-decoration:underline}
+  .tdesc{margin:12px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+  .tperson{display:flex;gap:12px;align-items:center;min-width:0}
+  .tperson .nm a{color:inherit;text-decoration:none;font-weight:700} .tperson .nm a:hover{text-decoration:underline}
+  .tbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .tplate{display:inline-block;font-size:18px;font-weight:800;letter-spacing:.06em;padding:6px 12px;border-radius:8px;background:#f3d34a;color:#14160f;margin-bottom:12px}
+  .stars{color:var(--amber);letter-spacing:1px} .stars span{color:var(--line)}
+  .tline{list-style:none;margin:0;padding:0 0 0 16px;border-left:2px solid var(--line)}
+  .tline li{position:relative;padding:0 0 12px 6px}
+  .tline li::before{content:"";position:absolute;left:-23px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px var(--surface)}
+  .tline .t{font-weight:600;font-size:14px}
+  .rv-side .detail{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .rv-side .detail .tm{padding:8px 10px} .rv-side .detail .tm.wide{grid-column:1/-1}
+  .rv-side .detail .tm .v{overflow-wrap:anywhere}
+  .rv-side .vdocs{grid-template-columns:1fr} .rv-side .vdocs .vph .ph{aspect-ratio:16/9}
+  .trate{padding:8px 0;border-bottom:1px solid var(--line)} .trate:last-child{border-bottom:0}
   .rv h4{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 8px}
   .rv-pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:12px;margin-bottom:12px}
   .rv-pair .vph .ph{aspect-ratio:auto;height:340px}
@@ -678,41 +706,213 @@
   .btn.solid-danger{background:var(--red);color:#2a0805} .btn.solid-danger:hover{background:#ff958e}
   @keyframes dlgfade{from{opacity:0}} @keyframes dlgpop{from{opacity:0;transform:translateY(8px) scale(.97)}}
   @media(prefers-reduced-motion:reduce){ .dlg-scrim,.dlg{animation:none} }
+
+  /* ================= Sign-in page ================= */
+  #auth{display:none;grid-template-columns:minmax(0,1.15fr) minmax(380px,1fr);min-height:100vh;padding:0;place-items:stretch;
+    background:var(--ink)}
+  #auth.leaving{animation:authout .45s cubic-bezier(.6,0,.4,1) forwards}
+  @keyframes authout{to{opacity:0;transform:scale(1.03);filter:blur(6px)}}
+  .lg-art{position:relative;overflow:hidden;isolation:isolate;min-height:100vh;border-right:1px solid var(--line-2)}
+  .lg-scene{position:absolute;inset:0;z-index:-1}
+  .lg-scene svg{width:100%;height:100%;display:block}
+  .lg-copy{position:relative;padding:48px 56px 0;max-width:640px}
+  .lg-copy .brand{font-family:var(--logo-font);font-size:24px;font-weight:800;animation:rise .6s both}
+  .lg-copy .brand b,.lg-mbrand b{color:var(--teal)}
+  .lg-copy h1{font-family:var(--d-font);font-size:clamp(34px,4.2vw,58px);line-height:1.02;letter-spacing:-.035em;margin:34px 0 16px;font-weight:800}
+  .lg-copy h1 span{display:inline-block;animation:rise .7s var(--d,0s) both}
+  .lg-copy h1 .hl{background:linear-gradient(92deg,#87ee3d 0%,#d7ff9e 45%,#87ee3d 90%);background-size:200% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .7s var(--d) both,shine 6s 1.2s linear infinite}
+  .lg-copy p{color:#b7c1b1;font-size:16px;max-width:44ch;margin:0;animation:rise .7s .6s both}
+  .lg-flow{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-wrap:wrap;gap:6px;animation:rise .7s .75s both}
+  .lg-flow li{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:#c9d1c4;padding:6px 11px;border-radius:999px;
+    background:rgba(135,238,61,.06);border:1px solid rgba(135,238,61,.16);animation:step 7s calc(var(--i)*1s + 1s) infinite}
+  @keyframes step{0%,12%{background:rgba(135,238,61,.06);color:#c9d1c4;box-shadow:none}
+    3%,9%{background:#87ee3d;color:#0b0d0a;box-shadow:0 0 22px rgba(135,238,61,.45)}}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes shine{to{background-position:-200% 0}}
+  .lg-float{position:absolute;display:flex;gap:11px;align-items:center;padding:11px 15px 11px 11px;border-radius:16px;
+    background:rgba(21,24,19,.72);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px);box-shadow:0 18px 40px -14px rgba(0,0,0,.7);
+    font-size:13.5px;white-space:nowrap;opacity:0}
+  .lg-float b{display:block;font-weight:700} .lg-float small{color:#a3ad9e;font-size:12px}
+  .lg-float .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:800;flex:none}
+  .lg-float .ok{background:rgba(91,217,138,.16);color:#5bd98a} .lg-float .go{background:rgba(111,176,242,.16);color:#6fb0f2;font-size:11px}
+  .lg-float .money{background:rgba(239,159,39,.16);color:#ef9f27;font-size:17px}
+  .lg-float.c1{bottom:42%;right:6%;animation:pop .7s 1.1s cubic-bezier(.2,.9,.3,1.3) forwards,bob 6s 1.8s ease-in-out infinite}
+  .lg-float.c2{bottom:33%;left:7%;animation:pop .7s 1.6s cubic-bezier(.2,.9,.3,1.3) forwards,bob 7s 2.3s ease-in-out infinite}
+  .lg-float.c3{bottom:27%;right:24%;animation:pop .7s 2.1s cubic-bezier(.2,.9,.3,1.3) forwards,bob 6.5s 2.8s ease-in-out infinite}
+  @keyframes pop{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+  @keyframes bob{0%,100%{translate:0 0}50%{translate:0 -9px}}
+  /* the scene */
+  .sc-star{animation:tw 3s ease-in-out infinite}
+  @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+  .sc-far{animation:drift 140s linear infinite} .sc-mid{animation:drift 60s linear infinite} .sc-near{animation:drift 22s linear infinite}
+  @keyframes drift{to{transform:translateX(-800px)}}
+  .sc-lane{animation:lane .55s linear infinite} @keyframes lane{to{stroke-dashoffset:120}}
+  .sc-truck{animation:rumble .45s ease-in-out infinite alternate}
+  @keyframes rumble{to{transform:translate(270px,437px)}}
+  .sc-truck-b{animation:rumble2 .45s ease-in-out infinite alternate} @keyframes rumble2{to{transform:translateY(-3px)}}
+  .sc-wheel{transform-box:fill-box;transform-origin:center;animation:spin .55s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
+  .sc-beam{animation:beam 2.4s ease-in-out infinite} @keyframes beam{0%,100%{opacity:.55}50%{opacity:.85}}
+  .sc-puff{transform-box:fill-box;transform-origin:center;animation:puff 2.2s ease-out infinite;opacity:0}
+  @keyframes puff{0%{opacity:.5;transform:translate(0,0) scale(.4)}100%{opacity:0;transform:translate(-46px,-34px) scale(2.2)}}
+  .sc-glow{animation:glow 5s ease-in-out infinite} @keyframes glow{0%,100%{opacity:.75}50%{opacity:1}}
+  .sc-route{stroke-dasharray:6 9;animation:lane 1.2s linear infinite}
+  .sc-pin{transform-box:fill-box;transform-origin:50% 100%;animation:pinbob 2.6s ease-in-out infinite}
+  @keyframes pinbob{0%,100%{translate:0 0}50%{translate:0 -5px}}
+  .sc-ring{transform-box:fill-box;transform-origin:center;animation:ring 2.6s ease-out infinite}
+  @keyframes ring{from{opacity:.7;transform:scale(.4)}to{opacity:0;transform:scale(2.4)}}
+  /* the form */
+  .lg-form{display:grid;place-items:center;padding:40px 28px;position:relative;
+    background:radial-gradient(700px 400px at 100% 0%,rgba(135,238,61,.07),transparent 60%),
+      radial-gradient(600px 400px at 0% 100%,rgba(239,159,39,.05),transparent 60%),var(--ink)}
+  .lg-form::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background-image:linear-gradient(var(--line-2) 1px,transparent 1px),linear-gradient(90deg,var(--line-2) 1px,transparent 1px);
+    background-size:44px 44px;mask-image:radial-gradient(closest-side,#000 0%,transparent 100%)}
+  .lg-card{position:relative;width:100%;max-width:410px;background:rgba(21,24,19,.88);border:1px solid var(--line);border-radius:24px;
+    padding:34px 32px 26px;box-shadow:0 40px 90px -30px rgba(0,0,0,.85),0 0 0 1px rgba(135,238,61,.03);backdrop-filter:blur(8px);
+    animation:cardin .8s .2s cubic-bezier(.2,.9,.3,1) both}
+  .lg-card::after{content:"";position:absolute;inset:-1px;border-radius:24px;padding:1px;pointer-events:none;
+    background:conic-gradient(from var(--ang,0deg),transparent 0 70%,rgba(135,238,61,.7) 80%,transparent 90%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+    animation:orbit 6s linear infinite}
+  @property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+  @keyframes orbit{to{--ang:360deg}}
+  @keyframes cardin{from{opacity:0;transform:translateY(24px) scale(.98)}to{opacity:1;transform:none}}
+  .lg-mbrand{display:none;font-family:var(--logo-font);font-size:22px;font-weight:800;margin-bottom:18px}
+  .lg-hello{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--teal);background:var(--teal-soft);
+    padding:5px 11px;border-radius:999px;margin-bottom:14px}
+  .lg-hello .wave{display:inline-block;transform-origin:70% 70%;animation:wave 2.4s 1s ease-in-out 2}
+  @keyframes wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-8deg)}}
+  .lg-card .auth-title{font-size:25px;font-weight:800}
+  .lg-card .auth-lede{margin-bottom:20px}
+  .lg-in{position:relative}
+  .lg-in>svg{position:absolute;left:13px;top:50%;width:18px;height:18px;margin-top:-9px;fill:none;stroke:var(--faint);stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .2s}
+  .lg-in input{padding-left:40px!important;height:48px;font-size:15px!important;border-radius:12px!important}
+  .lg-in:focus-within>svg{stroke:var(--teal)}
+  .field .lg-in input:focus{background:var(--surface-2)}
+  .lg-eye{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;border-radius:9px;background:transparent;display:grid;place-items:center}
+  .lg-eye svg{width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .lg-eye:hover{background:var(--line-2)} .lg-eye[aria-pressed="true"] svg{stroke:var(--teal)}
+  #lg-pass{padding-right:46px!important}
+  .lg-go{height:50px;font-size:15.5px;border-radius:12px;position:relative;overflow:hidden;margin-top:8px}
+  .lg-go::before{content:"";position:absolute;top:0;bottom:0;width:60px;left:-80px;transform:skewX(-20deg);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transition:none}
+  .lg-go:hover::before{left:110%;transition:left .7s ease}
+  .lg-go .ar{transition:transform .25s} .lg-go:hover .ar{transform:translateX(5px)}
+  .lg-go .sp{display:none;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(4,48,44,.3);border-top-color:#04302c;animation:aispin .7s linear infinite}
+  .lg-go.busy .sp{display:inline-block} .lg-go.busy .ar{display:none}
+  .lg-card .auth-note{margin-top:18px;margin-bottom:0}
+  .lg-card .auth-foot{flex-wrap:wrap}
+  .lg-lock{font-size:12px;color:var(--faint)}
+  .lg-msg{background:var(--amber-soft);color:#f6d29a;border:1px solid rgba(239,159,39,.3);border-radius:12px;padding:10px 12px;
+    font-size:13.5px;margin:0 0 16px;animation:rise .4s both}
+  .lg-card.shake{animation:shake .45s}
+  @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  @media(min-width:981px) and (max-height:820px){ .lg-float.c1{display:none} .lg-copy h1{margin-top:24px} }
+  @media(max-width:980px){
+    #auth{grid-template-columns:1fr}
+    .lg-art{min-height:330px;border-right:0;border-bottom:1px solid var(--line-2)}
+    .lg-copy{padding:26px 24px 0} .lg-copy h1{font-size:34px;margin:16px 0 10px} .lg-copy p,.lg-flow{display:none}
+    .lg-float{display:none!important}
+    .lg-form{padding:24px 16px 40px;place-items:start center}
+  }
+
+  /* ================= Console motion ================= */
+  #app.show{animation:appin .6s cubic-bezier(.2,.9,.3,1)}
+  @keyframes appin{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+  #content>*,.rv-main>*,.rv-side>*,.kpis>*,.quick>*,.vq>*,.rows>.row,.attn>*{animation:rise .45s both}
+  #content>*:nth-child(2),.kpis>*:nth-child(2),.rv-main>*:nth-child(2),.rv-side>*:nth-child(2),.rows>.row:nth-child(2),.vq>*:nth-child(2){animation-delay:.05s}
+  #content>*:nth-child(3),.kpis>*:nth-child(3),.rv-main>*:nth-child(3),.rv-side>*:nth-child(3),.rows>.row:nth-child(3),.vq>*:nth-child(3){animation-delay:.1s}
+  #content>*:nth-child(4),.kpis>*:nth-child(4),.rv-main>*:nth-child(4),.rv-side>*:nth-child(4),.rows>.row:nth-child(4),.vq>*:nth-child(4){animation-delay:.15s}
+  #content>*:nth-child(n+5),.kpis>*:nth-child(5),.rv-main>*:nth-child(n+5),.rv-side>*:nth-child(n+5),.rows>.row:nth-child(n+5),.vq>*:nth-child(n+5){animation-delay:.2s}
+  .topbar h2,.topbar .sub{animation:rise .4s both}
+  .kpi{transition:transform .25s,border-color .25s,box-shadow .25s}
+  .kpi:hover{transform:translateY(-3px);border-color:rgba(135,238,61,.35);box-shadow:0 18px 40px -20px rgba(135,238,61,.25)}
+  .kpi .k-ic{transition:transform .35s cubic-bezier(.2,.9,.3,1.4)} .kpi:hover .k-ic{transform:scale(1.15) rotate(-6deg)}
+  .rv-card,.vq-card,.row{transition:border-color .2s,transform .2s,box-shadow .2s}
+  .vq-card:hover,.rows>.row:hover{transform:translateY(-2px);box-shadow:0 14px 30px -18px rgba(0,0,0,.8)}
+  .btn{transition:background .15s,transform .15s,box-shadow .2s}
+  .btn:not(.ghost):not(.danger):not(:disabled):hover{box-shadow:0 8px 22px -10px rgba(135,238,61,.6)}
+  .nav a .ic,.nav button .ic{transition:transform .25s cubic-bezier(.2,.9,.3,1.4)}
+  .nav a:hover .ic,.nav button:hover .ic{transform:translateX(2px) scale(1.08)}
+  .pill.amber .pd,.pill.blue .pd{animation:pulse 1.8s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 currentColor}100%{box-shadow:0 0 0 6px transparent}}
+  .route .truck{animation:truckbob .5s ease-in-out infinite alternate}
+  @keyframes truckbob{to{translate:0 -2px}}
+  .modal{animation:dlgpop .25s cubic-bezier(.2,.9,.3,1.2)}
+  /* overview welcome banner */
+  .hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;margin-bottom:22px;min-height:190px;
+    background:linear-gradient(110deg,#141a10 0%,#10140d 55%,#1b1a0e 100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  .hero-t{padding:26px 28px;position:relative;z-index:1}
+  .hero-t .hi{font-size:12.5px;font-weight:700;color:var(--teal);letter-spacing:.06em;text-transform:uppercase}
+  .hero-t h2{font-family:var(--d-font);font-size:28px;font-weight:800;letter-spacing:-.02em;margin:6px 0 8px;line-height:1.15}
+  .hero-t p{margin:0;color:var(--muted);font-size:14.5px;max-width:46ch}
+  .hero-t .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .hero-t .chips button{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600}
+  .hero-t .chips button:hover{border-color:var(--teal);color:var(--teal)}
+  .hero-t .chips b{color:var(--teal);margin-right:4px}
+  .hero-art{position:relative;min-height:190px}
+  .hero-art svg{position:absolute;inset:0;width:100%;height:100%}
+  @media(max-width:860px){ .hero{grid-template-columns:1fr} .hero-art{min-height:150px;border-top:1px solid var(--line-2)} }
+  /* idle sign-out */
+  .idle-ring{width:84px;height:84px;margin:4px auto 14px;position:relative}
+  .idle-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .idle-ring circle{fill:none;stroke-width:7}
+  .idle-ring .bg{stroke:var(--line)} .idle-ring .fg{stroke:var(--amber);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+  .idle-ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--m-font);font-size:20px}
+  .dlg.idle{text-align:center} .dlg.idle .dlg-acts{justify-content:center}
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    .lg-float{opacity:1}
+  }
 </style>
 </head>
 <body>
 
 <!-- ============ AUTH ============ -->
 <div id="auth">
-  <div class="auth-card">
-    <aside class="auth-aside">
+  <section class="lg-art">
+    <div class="lg-scene" id="lg-scene" aria-hidden="true"></div>
+    <div class="lg-copy">
       <div class="brand logo">inn<b>Truck</b></div>
-      <h1>The admin console for the innTruck marketplace.</h1>
-      <p>Onboard drivers and shippers, verify their documents, and watch every load move from pickup to escrow release.</p>
-      <svg class="route-deco" viewBox="0 0 100 2" preserveAspectRatio="none"><line x1="0" y1="1" x2="100" y2="1" stroke="#87ee3d" stroke-width="2" stroke-dasharray="3 3"/></svg>
-      <div class="flow">
-        <span>Post</span><span>Bid</span><span>Accept</span><span>Track</span><span>Deliver</span><span>Release</span><span>Rate</span>
-      </div>
-    </aside>
-    <main class="auth-main">
-      <h2 class="auth-title">Administrator sign in</h2>
-      <p class="auth-lede">Use your admin account to manage the platform.</p>
-      <div class="auth-note"><span>ℹ</span><span>Drivers and shippers sign in on the innTruck mobile app. Their accounts can't open this console.</span></div>
-
+      <h1><span style="--d:.15s">Every load.</span> <span style="--d:.3s">Every driver.</span> <span class="hl" style="--d:.45s">One console.</span></h1>
+      <p>Verify drivers and shippers, follow every truck on the map and release payments, all from one place.</p>
+      <ol class="lg-flow" aria-label="How a load moves on innTruck">
+        <li style="--i:0">Post</li><li style="--i:1">Bid</li><li style="--i:2">Accept</li><li style="--i:3">Track</li><li style="--i:4">Deliver</li><li style="--i:5">Release</li><li style="--i:6">Rate</li>
+      </ol>
+    </div>
+    <div class="lg-float c1" aria-hidden="true"><span class="ic ok">✓</span><div><b>Driver verified</b><small>AI check passed in 38 s</small></div></div>
+    <div class="lg-float c2" aria-hidden="true"><span class="ic go">⬤</span><div><b>Load picked up</b><small>Zvishavane → Masvingo</small></div></div>
+    <div class="lg-float c3" aria-hidden="true"><span class="ic money">$</span><div><b>$800 released</b><small>Escrow paid to the driver</small></div></div>
+  </section>
+  <main class="lg-form">
+    <div class="lg-card">
+      <div class="brand logo lg-mbrand">inn<b>Truck</b></div>
+      <div class="lg-hello" id="lg-hello">Welcome back</div>
+      <h2 class="auth-title">Sign in to the admin console</h2>
+      <p class="auth-lede">Use your administrator account.</p>
+      <div class="lg-msg" id="auth-msg" role="status" hidden></div>
       <form id="form-login" onsubmit="return Auth.login(event)">
-        <div class="field"><label>Username</label><input name="username" autocomplete="username" required></div>
-        <div class="field"><label>Password</label><input name="password" type="password" autocomplete="current-password" required></div>
-        <div class="err" id="login-err"></div>
-        <button class="btn block" type="submit">Sign in</button>
+        <div class="field"><label for="lg-user">Username</label>
+          <div class="lg-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+          <input id="lg-user" name="username" autocomplete="username" required></div></div>
+        <div class="field"><label for="lg-pass">Password</label>
+          <div class="lg-in"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+          <input id="lg-pass" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="lg-eye" onclick="Auth.togglePass(this)" aria-label="Show password" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+        <div class="err" id="login-err" role="alert"></div>
+        <button class="btn block lg-go" type="submit"><span class="t">Sign in</span><span class="ar" aria-hidden="true">→</span><span class="sp" aria-hidden="true"></span></button>
       </form>
-
+      <div class="auth-note"><span>ℹ</span><span>Drivers and shippers sign in on the innTruck app. Their accounts can't open this console.</span></div>
       <div class="auth-foot">
         <span class="api-chip"><span class="dot" id="auth-dot"></span><span id="auth-api" class="mono"></span>
           <button onclick="UI.editApi()">change</button></span>
-        <span style="font-size:12px;color:var(--faint)">DRF · JWT</span>
+        <span class="lg-lock">🔒 Signs out after 15 min idle</span>
       </div>
-    </main>
-  </div>
+    </div>
+  </main>
 </div>
 
 <!-- ============ APP ============ -->
@@ -831,7 +1031,8 @@ const Auth = {
   async login(e){
     e.preventDefault();
     const f=e.target, err=document.getElementById("login-err"); err.textContent="";
-    const btn=f.querySelector("button"); btn.disabled=true;
+    const btn=f.querySelector('button[type="submit"]'); btn.disabled=true; btn.classList.add("busy");
+    Auth.notice("");
     try{
       const d = await API.post("/auth/login/", {username:f.username.value, password:f.password.value}, {auth:false});
       State.access=d.access; State.refresh=d.refresh; State.user=d.user || null;
@@ -841,9 +1042,13 @@ const Auth = {
         err.textContent="This console is for administrators only. Drivers and shippers should use the mobile app.";
         return false;
       }
-      saveSession(); UI.enterApp();
-    }catch(ex){ err.textContent = ex.status===0?ex.message:"Sign-in failed — check your username and password."; }
-    finally{ btn.disabled=false; }
+      saveSession();
+      const auth=document.getElementById("auth");
+      auth.classList.add("leaving");
+      setTimeout(()=>{ auth.classList.remove("leaving"); f.reset(); UI.enterApp(); },420);
+    }catch(ex){ err.textContent = ex.status===0?ex.message:"Sign-in failed — check your username and password.";
+      const c=document.querySelector(".lg-card"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
+    finally{ btn.disabled=false; btn.classList.remove("busy"); }
     return false;
   },
   async tryRefresh(){
@@ -855,11 +1060,168 @@ const Auth = {
     Auth.logout(); return false;
   },
   logout(){
+    Idle.stop(); Modal.close();
     State.access=State.refresh=State.user=null; saveSession(); Secure.clear();
     document.getElementById("app").classList.remove("show");
+    Auth.showLogin();
+  },
+  showLogin(){
+    const h=new Date().getHours();
+    document.getElementById("lg-hello").innerHTML=(h<12?"Good morning":h<17?"Good afternoon":"Good evening")+' <span class="wave">👋</span>';
+    Art.mount();
     document.getElementById("auth").style.display="grid";
-  }
+  },
+  notice(text){ const m=document.getElementById("auth-msg"); if(!m) return; m.textContent=text||""; m.hidden=!text; },
+  togglePass(b){
+    const i=document.getElementById("lg-pass"), show=i.type==="password";
+    i.type=show?"text":"password"; b.setAttribute("aria-pressed",String(show));
+    b.setAttribute("aria-label",show?"Hide password":"Show password"); i.focus();
+  },
 };
+
+/* Sign out after 15 minutes with no activity, in every open tab. A minute
+   before, a countdown asks whether to stay signed in. */
+const Idle = {
+  LIMIT:15*60*1000, WARN:60*1000, KEY:"innTruck.lastActive",
+  _tick:null, _dlg:null, _last:0,
+  last(){ return Math.max(Idle._last, Number(localStorage.getItem(Idle.KEY)||0)); },
+  touch(force){
+    if(Idle._dlg&&!force) return;              // only the buttons answer the warning
+    const now=Date.now(); if(!force&&now-Idle._last<4000) return;
+    Idle._last=now; try{ localStorage.setItem(Idle.KEY,String(now)); }catch(_){}
+  },
+  expired(){ const l=Number(localStorage.getItem(Idle.KEY)||0); return l>0&&Date.now()-l>=Idle.LIMIT; },
+  start(){ Idle.stop(); Idle.touch(true); Idle._tick=setInterval(Idle.check,1000); },
+  stop(){ clearInterval(Idle._tick); Idle._tick=null; Idle.hide(); },
+  check(){
+    if(!State.access) return Idle.stop();
+    const idle=Date.now()-Idle.last();
+    if(idle>=Idle.LIMIT) return Idle.signOut();
+    if(idle>=Idle.LIMIT-Idle.WARN) Idle.warn(Math.max(0,Math.ceil((Idle.LIMIT-idle)/1000)));
+    else if(Idle._dlg) Idle.hide();             // they carried on in another tab
+  },
+  warn(secs){
+    if(!Idle._dlg){
+      const sc=document.createElement("div"); sc.className="dlg-scrim";
+      sc.innerHTML='<div class="dlg idle warn" role="alertdialog" aria-modal="true" aria-labelledby="idle-t" aria-describedby="idle-p">'+
+        '<div class="idle-ring"><svg viewBox="0 0 84 84"><circle class="bg" cx="42" cy="42" r="36"/><circle class="fg" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="0"/></svg><b id="idle-n"></b></div>'+
+        '<h3 id="idle-t">Still there?</h3><p id="idle-p">You haven\'t done anything for a while. To keep accounts safe, you\'ll be signed out when the timer runs out.</p>'+
+        '<div class="dlg-acts"><button class="btn ghost" data-a="out">Sign out now</button><button class="btn" data-a="stay">Stay signed in</button></div></div>';
+      sc.addEventListener("click",e=>{ const a=e.target.closest("[data-a]"); if(!a) return;
+        if(a.dataset.a==="stay") Idle.stay(); else Idle.signOut(true); });
+      document.body.appendChild(sc); Idle._dlg=sc; sc.querySelector('[data-a="stay"]').focus();
+    }
+    const n=Idle._dlg.querySelector("#idle-n"), fg=Idle._dlg.querySelector(".fg");
+    n.textContent="0:"+String(secs).padStart(2,"0");
+    fg.style.strokeDashoffset=String(226.2*(1-secs/(Idle.WARN/1000)));
+  },
+  stay(){ Idle.hide(); Idle.touch(true); },
+  hide(){ if(Idle._dlg){ Idle._dlg.remove(); Idle._dlg=null; } },
+  signOut(byHand){
+    try{ localStorage.removeItem(Idle.KEY); }catch(_){}
+    Auth.logout();
+    if(!byHand) Auth.notice("You were signed out after 15 minutes without activity. Sign in again to carry on.");
+  },
+};
+["pointerdown","pointermove","keydown","wheel","touchstart","scroll"].forEach(ev=>
+  window.addEventListener(ev,()=>{ if(State.access) Idle.touch(); },{passive:true,capture:true}));
+// Signed out in another tab: sign out here too.
+window.addEventListener("storage",e=>{
+  if(e.key===LS.access&&!e.newValue&&State.access){ State.access=null; Auth.logout(); Auth.notice("You were signed out in another tab."); }
+});
+
+/* Drawn pictures: the road scene on the sign-in page and the banner on the
+   overview. Pure SVG + CSS, so nothing extra to download. */
+const Art = {
+  truck(){
+    const wheel=(x)=>'<g transform="translate('+x+',92)"><g class="sc-wheel"><circle r="14" fill="#0b0d0a" stroke="#3b4434" stroke-width="5"/>'+
+      '<circle r="5" fill="#8d9886"/><path d="M0-9V9M-9 0H9" stroke="#8d9886" stroke-width="2"/></g></g>';
+    return '<g>'+
+      '<polygon class="sc-beam" points="258,70 520,40 520,118" fill="url(#beam)"/>'+
+      '<rect x="0" y="6" width="176" height="76" rx="7" fill="#1d2319" stroke="#3b4434" stroke-width="2"/>'+
+      '<rect x="0" y="6" width="176" height="10" rx="5" fill="#262d21"/>'+
+      '<text x="88" y="54" text-anchor="middle" font-family="Archivo,Figtree,sans-serif" font-weight="800" font-size="25" fill="#eef2ea">inn<tspan fill="#87ee3d">Truck</tspan></text>'+
+      '<rect x="-4" y="80" width="262" height="9" rx="3" fill="#141811"/>'+
+      '<path d="M182 28h42q13 0 20 11l13 21q4 6 4 13v15h-79z" fill="#87ee3d"/>'+
+      '<path d="M204 37h19q7 0 10 5l10 17h-39z" fill="#0b0d0a" opacity=".88"/>'+
+      '<rect x="182" y="64" width="34" height="4" rx="2" fill="#5fae24"/>'+
+      '<rect x="255" y="68" width="7" height="8" rx="2" fill="#fff6c2"/>'+
+      '<rect x="186" y="10" width="6" height="22" rx="2" fill="#3b4434"/>'+
+      '<circle class="sc-puff" cx="189" cy="6" r="6" fill="#6b7563"/>'+
+      '<circle class="sc-puff" cx="189" cy="6" r="6" fill="#6b7563" style="animation-delay:.75s"/>'+
+      '<circle class="sc-puff" cx="189" cy="6" r="6" fill="#6b7563" style="animation-delay:1.5s"/>'+
+      wheel(34)+wheel(66)+wheel(226)+'</g>';
+  },
+  defs(){
+    return '<defs>'+
+      '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070906"/><stop offset=".55" stop-color="#0e140b"/><stop offset=".82" stop-color="#1f2b10"/><stop offset="1" stop-color="#3a2c0e"/></linearGradient>'+
+      '<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f6e7a8" stop-opacity=".55"/><stop offset="1" stop-color="#f6e7a8" stop-opacity="0"/></radialGradient>'+
+      '<linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6c2" stop-opacity=".55"/><stop offset="1" stop-color="#fff6c2" stop-opacity="0"/></linearGradient>'+
+      '<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1e17"/><stop offset="1" stop-color="#0c0e0b"/></linearGradient>'+
+      '</defs>';
+  },
+  layer(cls,shape){ return '<g class="'+cls+'">'+shape+'<g transform="translate(800,0)">'+shape+'</g></g>'; },
+  hills(){
+    // Granite kopjes and balancing rocks far away, baobabs closer.
+    const far='<path d="M0 470 L0 405 Q40 380 80 398 Q120 360 170 392 Q210 372 250 396 Q300 350 360 390 Q410 378 450 400 Q500 360 560 395 Q610 372 650 398 Q710 366 760 392 Q785 385 800 405 L800 470Z" fill="#12180f"/>';
+    const rocks='<ellipse cx="130" cy="402" rx="26" ry="18" fill="#1a2215"/><ellipse cx="136" cy="378" rx="15" ry="11" fill="#1a2215"/><ellipse cx="131" cy="362" rx="8" ry="6" fill="#1a2215"/>'+
+      '<ellipse cx="520" cy="410" rx="34" ry="20" fill="#1a2215"/><ellipse cx="512" cy="384" rx="18" ry="12" fill="#1a2215"/><ellipse cx="560" cy="414" rx="20" ry="13" fill="#1a2215"/>';
+    const mid='<path d="M0 480 L0 432 Q90 410 180 428 Q270 446 360 424 Q450 404 540 426 Q640 448 720 428 Q770 418 800 432 L800 480Z" fill="#151c11"/>'+rocks;
+    const baobab=x=>'<g transform="translate('+x+',0)"><path d="M-7 478 Q-9 445 -5 430 L5 430 Q9 445 7 478Z" fill="#0d110b"/>'+
+      '<path d="M-5 432 Q-22 420 -30 406 M-3 430 Q-8 414 -12 402 M3 430 Q10 414 16 404 M5 432 Q22 424 30 410" stroke="#0d110b" stroke-width="5" stroke-linecap="round" fill="none"/>'+
+      '<ellipse cx="0" cy="402" rx="34" ry="9" fill="#0d110b" opacity=".9"/></g>';
+    const near=baobab(110)+baobab(430)+baobab(690)+
+      '<path d="M0 482 L0 474 Q100 466 200 472 Q320 480 420 470 Q560 462 680 472 Q750 478 800 474 L800 482Z" fill="#0d110b"/>';
+    return Art.layer("sc-far",far)+Art.layer("sc-mid",mid)+Art.layer("sc-near",near);
+  },
+  stars(n,h){
+    let out="", seed=7; const r=()=>{ seed=(seed*9301+49297)%233280; return seed/233280; };
+    for(let i=0;i<n;i++) out+='<circle class="sc-star" cx="'+(r()*800).toFixed(0)+'" cy="'+(r()*h).toFixed(0)+'" r="'+(r()*1.3+.4).toFixed(1)+
+      '" fill="#e8f0de" style="animation-delay:'+(r()*3).toFixed(2)+'s;animation-duration:'+(2+r()*3).toFixed(2)+'s"/>';
+    return out;
+  },
+  scene(){
+    const pin=(x,y,c,d)=>'<circle class="sc-ring" cx="'+x+'" cy="'+y+'" r="9" fill="none" stroke="'+c+'" stroke-width="2" style="animation-delay:'+d+'s"/>'+
+      '<g transform="translate('+x+','+y+')"><g class="sc-pin" style="animation-delay:'+d+'s"><path d="M0 0 C-10 -14 -12 -20 -12 -26 A12 12 0 1 1 12 -26 C12 -20 10 -14 0 0Z" fill="'+c+'"/><circle cx="0" cy="-26" r="4.5" fill="#0b0d0a"/></g></g>';
+    return '<svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMax slice" role="img" aria-label="An innTruck lorry driving at dusk">'+Art.defs()+
+      '<rect width="800" height="1000" fill="url(#sky)"/>'+Art.stars(70,760)+
+      '<circle class="sc-glow" cx="690" cy="500" r="130" fill="url(#sun)"/><circle cx="690" cy="500" r="36" fill="#f2e2a0" opacity=".92"/>'+
+      // a delivery route across the sky, pickup to drop-off
+      '<path id="lg-route" class="sc-route" d="M70 760 C 230 650, 420 790, 610 650" fill="none" stroke="#87ee3d" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>'+
+      '<circle r="5" fill="#87ee3d"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#lg-route"/></animateMotion></circle>'+
+      pin(70,760,"#87ee3d",0)+pin(610,650,"#ef9f27",.8)+
+      '<g transform="translate(0,400)">'+Art.hills()+
+        '<rect y="480" width="800" height="120" fill="url(#road)"/>'+
+        '<line x1="0" y1="482" x2="800" y2="482" stroke="#2a3125" stroke-width="2"/>'+
+        '<line class="sc-lane" x1="-120" y1="562" x2="920" y2="562" stroke="#c9b75f" stroke-width="4" stroke-dasharray="60 60" opacity=".55"/>'+
+        '<g transform="translate(270,440)"><g class="sc-truck-b">'+Art.truck()+'</g></g>'+
+      '</g></svg>';
+  },
+  banner(){
+    // The overview's welcome picture: the same lorry on a shorter road.
+    return '<svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+Art.defs()+
+      '<rect width="800" height="300" fill="url(#sky)" opacity=".9"/>'+Art.stars(22,150)+
+      '<circle class="sc-glow" cx="650" cy="110" r="90" fill="url(#sun)"/><circle cx="650" cy="110" r="24" fill="#f2e2a0" opacity=".9"/>'+
+      '<g transform="translate(0,-240)">'+Art.hills()+'</g>'+
+      '<rect y="240" width="800" height="60" fill="url(#road)"/>'+
+      '<line class="sc-lane" x1="-120" y1="282" x2="920" y2="282" stroke="#e4d27a" stroke-width="4" stroke-dasharray="60 60" opacity=".7"/>'+
+      '<g transform="translate(330,164) scale(.82)"><g class="sc-truck-b">'+Art.truck()+'</g></g></svg>';
+  },
+  mount(){ const el=document.getElementById("lg-scene"); if(el&&!el.firstChild) el.innerHTML=Art.scene(); },
+};
+
+/* Numbers on the overview count up when the page opens. */
+function countUp(root){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  (root||document).querySelectorAll(".k-v").forEach(el=>{
+    const raw=el.textContent.trim(), m=raw.match(/^\$?([\d,]+)$/); if(!m) return;
+    const to=Number(m[1].replace(/,/g,"")); if(!isFinite(to)||to<2) return;
+    const money=raw[0]==="$", t0=performance.now(), dur=900;
+    const step=t=>{ const k=Math.min(1,(t-t0)/dur), v=Math.round(to*(1-Math.pow(1-k,3)));
+      el.innerHTML=money?'<small>$</small>'+v.toLocaleString():v.toLocaleString(); if(k<1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
 
 /* ---------------- Helpers ---------------- */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
@@ -935,6 +1297,7 @@ const UI = {
   },
   enterApp(){
     document.getElementById("auth").style.display="none";
+    Auth.notice(""); Idle.start();
     const app=document.getElementById("app"); app.classList.add("show");
     const u=State.user||{};
     document.getElementById("r-av").textContent=initials(u.company_name||u.username);
@@ -1059,7 +1422,18 @@ const Views = {
     const pendD=countOf(drvPend), pendS=countOf(shpPend);
     UI.setCount("drivers",pendD); UI.setCount("shippers",pendS);
 
-    let html='<div class="kpis">'+
+    const h=new Date().getHours(), hi=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+    const onRoad=trips?asList(trips).filter(t=>["assigned","picked_up","in_transit"].includes(String(t.status).toLowerCase())).length:0;
+    const waitingN=((review&&review.results)||[]).length;
+    const line=[waitingN?waitingN+(waitingN===1?" person is":" people are")+" waiting for verification":"Nobody is waiting for verification",
+      onRoad?onRoad+(onRoad===1?" truck is":" trucks are")+" on the road":"no trucks on the road right now"].join(", ")+".";
+    let html='<section class="hero"><div class="hero-t"><div class="hi">'+esc(hi)+'</div>'+
+      '<h2>'+esc(State.user.first_name||State.user.username)+', here\'s innTruck today</h2><p>'+esc(line)+'</p>'+
+      '<div class="chips"><button onclick="Router.go(\'verify\')"><b>'+waitingN+'</b>to review</button>'+
+      '<button onclick="Router.go(\'trips\')"><b>'+onRoad+'</b>on the road</button>'+
+      '<button onclick="Router.go(\'live\')">Open the live map →</button></div></div>'+
+      '<div class="hero-art">'+Art.banner()+'</div></section>';
+    html+='<div class="kpis">'+
       kpi("Drivers",countOf(drv),"🚚",pendD?pendD+" awaiting verification":"all verified",pendD>0)+
       kpi("Shippers",countOf(shp),"📦",pendS?pendS+" awaiting verification":"all verified",pendS>0)+
       kpi("Open loads",openLoads?countOf(openLoads):"—","▦","waiting for bids")+
@@ -1090,6 +1464,7 @@ const Views = {
         attnList(asList(shpPend),"shippers","No shippers waiting.")+'</div>'+
     '</div>';
     UI.content(html);
+    countUp(document.getElementById("content"));
     Secure.hydrate(document.getElementById("content"));
   },
 
@@ -2424,29 +2799,133 @@ const People = {
 /* ---------------- Trip tracker ---------------- */
 const Track = {
   _map:null, _layer:null, _timer:null, _trip:null,
-  async open(tripId){
-    let trip=null;
-    try{ const all=asList(await API.get("/trips/")); trip=all.find(t=>t.id===tripId)||{id:tripId}; }
-    catch(_){ trip={id:tripId}; }
-    Track._trip=trip;
-    const load=trip.load_detail||trip.load||{}; const st=String(trip.status||"").toLowerCase();
-    Modal.open(
-      '<div class="m-head"><div><h3>'+esc(load.title||("Trip #"+tripId))+'</h3>'+
-        '<div style="color:var(--muted);font-size:13px;margin-top:2px">'+esc(load.origin||"")+' → '+esc(load.destination||"")+'</div></div>'+
-        '<button class="x" onclick="Modal.close()">×</button></div>'+
-      '<div class="m-body">'+
-        '<div style="margin-bottom:12px">'+routeLine(load.origin,load.destination,tripProgress(st),st==="completed"||st==="delivered")+'</div>'+
-        '<div id="map"></div>'+
-        '<div class="track-meta" id="track-meta"></div>'+
-        '<div id="trip-actions"></div>'+
-      '</div>',true);
-    Modal._wide(true);
-    setTimeout(()=>Track._initMap(),60);
-    Track._renderActions(trip);
-    Track.refresh(tripId);
-    if(!["completed","cancelled"].includes(st)){
-      Track._timer=setInterval(()=>Track.refresh(tripId), 6000);
-    }
+  // The whole trip on one page: route and stops, cargo, driver, truck,
+  // shipper, money, timeline, proof of delivery and live tracking.
+  async open(tripId, quiet){
+    Modal.close();
+    if(Track._timer){ clearInterval(Track._timer); Track._timer=null; }
+    if(State.view!=="trip") Track._from=State.view||"trips";
+    State.view="trip"; UI.setActive(Track._from==="payments"||Track._from==="live"?Track._from:"trips"); UI.toggleRail(false);
+    const turn=Track._turn=(Track._turn||0)+1;
+    const here=()=>turn===Track._turn&&State.view==="trip";
+    const back='<button class="btn ghost" onclick="Router.go(Track._from||\'trips\')">← Back</button>';
+    if(!quiet){ UI.page("Trip","",back); UI.content(UI.skeletons(3)); window.scrollTo(0,0); }
+    let t;
+    try{ t=await API.get("/trips/"+tripId+"/"); }
+    catch(ex){ if(here()) UI.content(Views.errorBox(ex)); return; }
+    if(!here()) return;
+    Track._trip=t;
+    const load=t.load_detail||{}, bid=t.bid_detail||{}, truck=bid.vehicle_detail||null;
+    const drv=t.driver_detail||{}, shp=load.shipper_detail||{}, pay=t.payment||null, pod=t.pod||null;
+    const st=String(t.status||"").toLowerCase();
+    const no=v=>v==null||v==="";
+    const kv=(l,html)=>'<div class="tm"><div class="l">'+esc(l)+'</div><div class="v">'+html+'</div></div>';
+    const f=(l,v)=>kv(l,no(v)?"—":esc(v));
+    const card=(title,lead,body,extra)=>'<section class="rv-card'+(extra||"")+'"><h3>'+title+'</h3>'+(lead?'<div class="lead">'+lead+'</div>':'')+body+'</section>';
+    const when=s=>{ if(!s) return ""; const d=new Date(s); return isNaN(d)?String(s):d.toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}); };
+    const tel=p=>p?'<a href="tel:'+esc(String(p).replace(/[^0-9+]/g,""))+'">'+esc(p)+'</a>':"—";
+    const mail=m=>m?'<a href="mailto:'+esc(m)+'">'+esc(m)+'</a>':"—";
+    const mapLink=(lat,lng)=>lat!=null&&lng!=null?'<a href="https://www.google.com/maps?q='+Number(lat)+','+Number(lng)+'" target="_blank" rel="noopener">'+Number(lat).toFixed(5)+', '+Number(lng).toFixed(5)+' ↗</a>':"";
+    const photo=(url,label,doc)=>url?'<figure class="vph'+(doc?" isdoc":"")+'"><button type="button" class="ph" data-open="'+esc(url)+'" data-label="'+esc(label)+'" aria-label="Open '+esc(label)+'" onclick="Verify.view(this)"><img src="'+esc(url)+'" alt=""></button><figcaption>'+esc(label)+'</figcaption></figure>':"";
+    const PAYW={pending:["amber","Payment pending"],escrow:["amber","Held in escrow"],released:["green","Paid to driver"],refunded:["red","Refunded to shipper"]};
+    const payPill=s=>{ const w=PAYW[String(s||"").toLowerCase()]||["grey",titleCase(s||"—")]; return '<span class="pill '+w[0]+'"><span class="pd"></span>'+esc(w[1])+'</span>'; };
+    const stars=n=>'<span class="stars" aria-label="'+n+' out of 5">'+"★★★★★".slice(0,n)+'<span>'+"★★★★★".slice(n)+'</span></span>';
+
+    // Route: every pickup and drop-off, in order.
+    let stops=(load.stops||[]).slice().sort((a,b)=>a.sequence-b.sequence);
+    if(!stops.length) stops=[
+      {stop_type:"pickup",label:load.origin,lat:load.origin_lat,lng:load.origin_lng},
+      {stop_type:"dropoff",label:load.destination,lat:load.dest_lat,lng:load.dest_lng}];
+    const route='<ol class="tstops">'+stops.map(s=>{
+      const up=s.stop_type==="pickup", done=s.status==="completed";
+      return '<li class="'+(up?"up":"down")+(done?" done":"")+'"><span class="dot" aria-hidden="true">'+(done?"✓":up?"↑":"↓")+'</span><div class="body">'+
+        '<div class="kind">'+(up?"Pick up":"Deliver")+(done&&s.completed_at?' · done '+esc(when(s.completed_at)):"")+'</div>'+
+        '<div class="place">'+esc(s.label||"—")+'</div>'+
+        (mapLink(s.lat,s.lng)?'<div class="sub">'+mapLink(s.lat,s.lng)+'</div>':'')+
+        (s.contact_name||s.contact_phone?'<div class="sub">Contact: '+esc(s.contact_name||"")+(s.contact_phone?' · '+tel(s.contact_phone):'')+'</div>':'')+
+        (s.notes?'<div class="sub note">'+esc(s.notes)+'</div>':'')+
+      '</div></li>';
+    }).join("")+'</ol>'+
+    '<div class="detail" style="margin-top:14px">'+f("Pickup date",load.pickup_date?fmtDate(load.pickup_date):"")+
+      f("Distance",no(load.estimated_distance_km)?"":Number(load.estimated_distance_km).toLocaleString()+" km")+
+      f("Driving time",no(load.estimated_duration_hours)?"":Number(load.estimated_duration_hours).toLocaleString()+" h")+'</div>';
+
+    const kg=Number(load.weight_kg);
+    const cargo='<div class="detail">'+f("What",load.cargo_type)+
+      f("Weight",isFinite(kg)&&load.weight_kg!=null?kg.toLocaleString()+" kg"+(kg>=1000?" ("+(kg/1000).toLocaleString(undefined,{maximumFractionDigits:2})+" t)":""):"")+
+      f("Truck needed",load.required_truck_type?truckLabel(load.required_truck_type):"")+
+      f("Posted",when(load.created_at))+'</div>'+
+      (load.description?'<p class="tdesc">'+esc(load.description)+'</p>':'')+
+      (load.image?'<div class="vdocs" style="margin-top:12px">'+photo(load.image,"Load photo")+'</div>':'');
+
+    const person=(u,role)=>{
+      if(!u||!u.id) return '<div class="hint">Not known.</div>';
+      const nm=personName(u), r=Number(u.rating_avg||0);
+      return '<div class="tperson"><div class="vq-face"><span>'+esc(initials(nm))+'</span></div><div style="min-width:0">'+
+        '<div class="nm"><a href="#" onclick="event.preventDefault();People.detail('+Number(u.id)+')">'+esc(nm)+'</a></div>'+
+        '<div class="row-s">@'+esc(u.username)+' · '+(u.is_verified?'<span style="color:var(--green)">Verified</span>':'<span style="color:var(--amber)">Not verified</span>')+'</div>'+
+        (u.rating_count?'<div class="row-s">'+stars(Math.round(r))+' '+r.toFixed(1)+' ('+Number(u.rating_count)+')</div>':'')+
+      '</div></div>'+
+      '<div class="detail" style="margin-top:12px">'+kv("Phone",tel(u.phone))+kv("Email",mail(u.email)).replace('class="tm"','class="tm wide"')+
+        (u.company_name?f("Company",u.company_name).replace('class="tm"','class="tm wide"'):"")+
+        (role==="driver"?f("Licence",u.license_number)+f("Licence expires",u.license_expiry?fmtDate(u.license_expiry):""):"")+'</div>'+
+      '<div class="tbtns"><button class="btn ghost sm" onclick="Messaging.startWith('+Number(u.id)+')">Message</button>'+
+        '<button class="btn ghost sm" onclick="People.detail('+Number(u.id)+')">Profile</button></div>';
+    };
+
+    const truckHtml=truck?('<div class="tplate mono">'+esc(truck.plate_number||"—")+'</div>'+
+      '<div class="detail">'+f("Type",truckLabel(truck.truck_type))+f("Carries",no(truck.capacity_tonnes)?"":truck.capacity_tonnes+" t")+
+        f("Make and model",truck.make_model)+f("Year",truck.year)+'</div>'+
+      (truck.image?'<div class="vdocs" style="margin-top:12px">'+photo(truck.image,"Truck "+(truck.plate_number||""))+'</div>':''))
+      :'<div class="hint">No truck was named on the offer.</div>';
+
+    const methodName=m=>(typeof PAY_METHODS!=="undefined"&&(PAY_METHODS.find(([k])=>k===m)||[])[1])||titleCase(m||"");
+    const moneyHtml='<div class="detail">'+kv("Shipper's budget",no(load.budget)?"—":money(load.budget))+
+      kv("Agreed price",no(bid.price)?"—":money(bid.price))+
+      (pay?kv("Payment",money(pay.amount))+kv("Payment status",payPill(pay.status))+f("Paid with",methodName(pay.method))+f("Reference",pay.reference):
+        f("Payment","None yet"))+
+      (bid.eta_hours?f("Driver's ETA",bid.eta_hours+" h"):"")+'</div>'+
+      (bid.note?'<p class="tdesc">Driver\'s note on the offer: “'+esc(bid.note)+'”</p>':'');
+
+    const ev=[[load.created_at,"Load posted",personName(shp)||""],[bid.created_at,"Offer sent",bid.price!=null?"$"+bid.price:""],
+      [t.created_at,"Offer accepted, trip created",""],[t.started_at,"Picked up",""]];
+    (load.stops||[]).forEach(s=>{ if(s.completed_at) ev.push([s.completed_at,(s.stop_type==="pickup"?"Collected at ":"Delivered to ")+(s.label||""),""]); });
+    ev.push([t.delivered_at,"Delivered",""]);
+    if(pod) ev.push([pod.created_at,"Proof of delivery",pod.received_by?"Received by "+pod.received_by:""]);
+    if(pay) ev.push([pay.created_at,"Payment made: "+((PAYW[pay.status]||[0,titleCase(pay.status)])[1]).toLowerCase(),pay.amount!=null?"$"+pay.amount:""]);
+    const timeline='<ol class="tline">'+ev.filter(e=>e[0]).sort((a,b)=>new Date(a[0])-new Date(b[0])).map(e=>
+      '<li><div class="t">'+esc(e[1])+'</div><div class="row-s">'+esc(when(e[0]))+(e[2]?' · '+esc(e[2]):'')+'</div></li>').join("")+'</ol>';
+
+    const rated=(t.ratings||[]);
+    const nameOf=id=>id===drv.id?"The driver":id===shp.id?"The shipper":"Someone";
+    const ratingsHtml=rated.length?rated.map(r=>'<div class="trate"><div><b>'+esc(nameOf(r.rater))+'</b> rated '+esc(nameOf(r.ratee).toLowerCase())+' '+stars(Number(r.score))+'</div>'+
+        (r.comment?'<div class="row-s">“'+esc(r.comment)+'”</div>':'')+'</div>').join(""):'<div class="hint" style="margin:0">No ratings yet.</div>';
+
+    const podHtml=pod?('<div class="detail">'+f("Received by",pod.received_by)+f("When",when(pod.created_at))+'</div>'+
+      (pod.notes?'<p class="tdesc">'+esc(pod.notes)+'</p>':'')+
+      ((pod.photo||pod.signature)?'<div class="vdocs" style="margin-top:12px">'+photo(pod.photo,"Delivery photo")+photo(pod.signature,"Signature",true)+'</div>':'')):"";
+
+    const live=!["completed","cancelled"].includes(st);
+    UI.page(load.title||("Trip #"+t.id),"Trip #"+t.id+(t.tracking_code?" · tracking code "+t.tracking_code:""),back+tripMessageButtons(t));
+    UI.content('<div class="rv"><div class="rv-main">'+
+      '<section class="rv-card"><div class="thead">'+pill(t.status)+(pay?' '+payPill(pay.status):'')+
+        '<span class="row-s">Created '+esc(when(t.created_at))+'</span></div>'+
+        '<div style="margin-top:14px">'+routeLine(load.origin,load.destination,tripProgress(st),st==="completed"||st==="delivered")+'</div></section>'+
+      card("Route",stops.length>2?stops.length+" stops, in order.":"Where the load is collected and where it goes.",route)+
+      card("Live tracking",live?"Updates every few seconds while the trip is on the road.":"The path the driver's phone reported.",
+        '<div id="map"></div><div class="track-meta" id="track-meta"></div>')+
+      card("Cargo","What the shipper posted.",cargo)+
+      (pod?card("Proof of delivery","What the driver handed in at the drop-off.",podHtml):"")+
+    '</div><aside class="rv-side">'+
+      card("Driver","",person(drv,"driver"))+
+      card("Truck","",truckHtml)+
+      card("Shipper","",person(shp,"shipper"))+
+      card("Money","",moneyHtml)+
+      card("Timeline","",timeline)+
+      card("Ratings","",ratingsHtml)+
+    '</aside></div>');
+    setTimeout(()=>{ if(here()){ Track._initMap(); Track.refresh(tripId); } },60);
+    if(live) Track._timer=setInterval(()=>Track.refresh(tripId), 6000);
   },
   _initMap(){
     const el=document.getElementById("map"); if(!el||typeof L==="undefined"){ if(el) el.innerHTML='<div style="padding:20px;color:var(--muted);font-size:13px">Map unavailable offline — breadcrumb shown below.</div>'; return; }
@@ -2463,7 +2942,7 @@ const Track = {
   },
   async refresh(tripId){
     const meta=document.getElementById("track-meta");
-    if(!meta){ return; }            // tracker modal closed — nothing to paint
+    if(!meta||State.view!=="trip"){ if(Track._timer){ clearInterval(Track._timer); Track._timer=null; } return; }
     let data; try{ data=await API.get("/trips/"+tripId+"/track/"); }catch(ex){ return; }
     const cur=normPt(data.current);
     const hist=(data.history||[]).map(normPt).filter(Boolean);
@@ -2472,7 +2951,7 @@ const Track = {
       tm("Status",titleCase(data.status||"—"))+
       tm("Current",cur?cur[0].toFixed(4)+", "+cur[1].toFixed(4):"no pings yet")+
       tm("Breadcrumb",hist.length+" point"+(hist.length===1?"":"s"))+
-      (Track._trip&&Track._trip.payment?tm("Escrow",titleCase(Track._trip.payment.status||"—")):"");
+      tm("Last GPS point",(()=>{ const h=data.history||[], last=h.length?h[h.length-1]:null; return last&&last.timestamp?timeAgo(last.timestamp):"—"; })());
     // map
     if(Track._map&&Track._layer){
       Track._layer.clearLayers();
@@ -2483,20 +2962,8 @@ const Track = {
       if(pts.length){ try{ Track._map.fitBounds(L.latLngBounds(pts).pad(.3),{maxZoom:11}); }catch(_){} }
     }
     if(Track._trip && String(data.status||"").toLowerCase()!==String(Track._trip.status||"").toLowerCase()){
-      Track._trip.status=data.status; Track._renderActions(Track._trip);
+      Track._trip.status=data.status; Track.open(tripId,true);  // show the new status everywhere
     }
-  },
-  _renderActions(trip){
-    const el=document.getElementById("trip-actions"); if(!el) return;
-    const drv=trip.driver_detail||trip.driver||{}, load=trip.load_detail||trip.load||{};
-    const shp=load.shipper_detail||load.shipper||{};
-    const name=u=>(u&&typeof u==="object")?(u.company_name||u.username||"—"):"—";
-    el.innerHTML='<div class="divider"></div><div class="detail">'+
-      tm("Driver",name(drv))+tm("Shipper",name(shp))+
-      (trip.payment?tm("Escrow",titleCase(trip.payment.status||"—")+(trip.payment.amount?" · $"+trip.payment.amount:"")):"")+
-      '</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
-      tripMessageButtons(trip)+
-      '<span class="hint" style="margin:0">Drivers update status and pings from the mobile app; this view refreshes every few seconds.</span></div>';
   },
   reopen(tripId){ Modal.close(); setTimeout(()=>Track.open(tripId),120); },
 };
@@ -2836,8 +3303,12 @@ function tm(l,v){ return '<div class="tm"><div class="l">'+esc(l)+'</div><div cl
     // A driver/shipper session left over from before the console became admin-only.
     State.access=State.refresh=State.user=null; saveSession();
   }
-  if(State.access && State.user){ UI.enterApp(); }
-  else { document.getElementById("auth").style.display="grid"; }
+  if(State.access && State.user && Idle.expired()){
+    State.access=State.refresh=State.user=null; saveSession(); localStorage.removeItem(Idle.KEY);
+    Auth.showLogin(); Auth.notice("You were signed out after 15 minutes without activity. Sign in again to carry on.");
+  }
+  else if(State.access && State.user){ UI.enterApp(); }
+  else { Auth.showLogin(); }
 })();
 </script>
 </body>

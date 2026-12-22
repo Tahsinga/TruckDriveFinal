@@ -278,6 +278,18 @@ class TripRatingTests(APITestCase):
         res = self.client.get(reverse("trip-detail", args=[self.trips[1].id]))
         self.assertIsNone(res.data["my_rating"])
 
+    def test_admin_sees_both_ratings_on_the_trip(self):
+        self._rate(self.trips[0], 4, "Careful driver")
+        res = self.client.get(reverse("trip-detail", args=[self.trips[0].id]))
+        self.assertIsNone(res.data["ratings"])  # people only see their own stars
+        admin = User.objects.create_user("boss", password="x", role="admin")
+        self.client.force_authenticate(admin)
+        res = self.client.get(reverse("trip-detail", args=[self.trips[0].id]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([(r["rater"], r["ratee"], r["score"], r["comment"]) for r in res.data["ratings"]],
+                         [(self.shipper.id, self.driver.id, 4, "Careful driver")])
+        self.assertEqual(res.data["load_detail"]["shipper_detail"]["id"], self.shipper.id)
+
     def test_only_once_per_trip(self):
         self._rate(self.trips[0], 5)
         self.assertEqual(self._rate(self.trips[0], 1).status_code, 400)
